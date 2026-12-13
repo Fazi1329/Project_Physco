@@ -178,8 +178,10 @@ function awardXP(n) { state.xp += n; }
 
 /* ---------- Toasts, confetti, sound, vibration ---------- */
 function toast(msg, kind = '') {
+  const wrap = $('toastWrap');
+  while (wrap.children.length >= 3) wrap.firstChild.remove(); // never a toast wall
   const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg;
-  $('toastWrap').appendChild(t);
+  wrap.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .4s'; setTimeout(() => t.remove(), 420); }, 4600);
 }
 function fireConfetti() {
@@ -274,6 +276,7 @@ function escalationLevelFor(t) {
 function checkReminders() {
   const tasks = tasksForDate(todayKey());
   let anyOverdue = false;
+  const escalated = [];
   for (const t of tasks) {
     const st = taskState(t);
     if (st.status !== 'pending') continue;
@@ -284,11 +287,19 @@ function checkReminders() {
     if ((st.notifiedLevel || 0) < lvl) {
       state.tasks[t.key] = Object.assign({}, st, { notifiedLevel: lvl });
       const ex = exById(t.exerciseId); if (!ex) continue;
-      const text = ESCALATION[lvl - 1].msg(ex);
-      sendNotification(`PROJECT PSYCHO — ${ESCALATION[lvl - 1].tag}`, text, 'psycho-' + t.key + '-' + lvl);
-      if (!document.hidden) toast(text, lvl >= 3 ? 'bad' : '');
-      beep(lvl >= 4 ? 660 : 880, .2); vibrateNow(lvl >= 3 ? [200, 80, 200] : 120);
+      escalated.push({ ex, lvl, text: ESCALATION[lvl - 1].msg(ex) });
     }
+  }
+  // ONE aggregated alert per check — never a wall of toasts/notifications.
+  if (escalated.length) {
+    const maxLvl = Math.max(...escalated.map(e => e.lvl));
+    const first = escalated[0];
+    const summary = escalated.length === 1 ? first.text
+      : `⏰ ${escalated.length} exercises need you (${first.ex.name} +${escalated.length - 1} more) — still pending. Worst: “${ESCALATION[maxLvl - 1].tag}”. Open the Dashboard and knock them out.`;
+    sendNotification('PROJECT PSYCHO — ' + (escalated.length === 1 ? ESCALATION[first.lvl - 1].tag : `${escalated.length} reminders`), summary, 'psycho-escalation-' + Date.now());
+    if (!document.hidden) toast(summary, maxLvl >= 3 ? 'bad' : '');
+    beep(maxLvl >= 4 ? 660 : 880, .2); vibrateNow(maxLvl >= 3 ? [200, 80, 200] : 120);
+    saveState();
   }
   const banner = $('overdueBanner');
   const count = tasks.filter(isOverdue).length;
