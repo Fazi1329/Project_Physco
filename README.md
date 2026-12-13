@@ -10,7 +10,7 @@ Dark navy / electric-blue premium UI, mobile-first, with a sarcastic streak.
 
 ## Features
 
-- **Dashboard** — animated progress ring, % complete, remaining, next exercise with live countdown, streak, sessions, consistency score, XP/level, upcoming reminders, and the **YOUR EXCUSES TODAY** escalating sarcasm feed.
+- **Dashboard** — responsive app shell (desktop nav + mobile bottom nav), animated progress ring, % complete, remaining, next exercise with live countdown, streak, sessions, consistency score, XP/level, upcoming reminders, and the **PSYCHO COACH** escalating sarcasm feed.
 - **Exercise builder** — create completely custom exercises (name, instructions, sets, reps, hold, work/rest durations, estimated time, reminder frequency, image/video URLs, notes, active/paused). Edit, duplicate, pause/resume, delete, and drag-to-reorder.
 - **Preloaded ACL programme** (Initial Phase chart): Heel Props, Quad Sets, Straight Leg Raises, Heel Slides, Glute Bridge, Ice Therapy — each fully editable, pausable, schedulable. *Templates, not a prescription — your physiotherapist outranks this app. Never force painful movement.*
 - **Programmes** — multiple saved templates, switchable active programme, create-from-active, edit exercise inclusions, delete.
