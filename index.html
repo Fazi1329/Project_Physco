@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050b1a">
+<meta name="description" content="PROJECT PSYCHO — Your knee rehab. Your discipline. No excuses.">
+<title>PROJECT PSYCHO — No Excuses Rehab</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Archivo:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bg-glow g1"></div><div class="bg-glow g2"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">P<span>S</span></div>
+    <div>
+      <div class="brand-name">PROJECT <b>PSYCHO</b></div>
+      <div class="brand-tag">YOUR EXCUSES DON’T HEAL YOUR KNEE.</div>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button id="themeBtn" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">☀️</button>
+    <button id="notifBtnTop" class="icon-btn" title="Notifications" aria-label="Notification settings">🔔</button>
+    <button id="psychoTopBtn" class="btn btn-danger hide-sm">⚡ PSYCHO MODE</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Main">
+  <button class="tab active" data-view="dashboard">🏠 Dashboard</button>
+  <button class="tab" data-view="exercises">💪 Exercises</button>
+  <button class="tab" data-view="schedule">🗓️ Schedule</button>
+  <button class="tab" data-view="progress">📈 Progress</button>
+  <button class="tab" data-view="settings">⚙️ Settings</button>
+</nav>
+
+<main id="app">
+
+  <!-- ============ DASHBOARD ============ -->
+  <section class="view active" id="view-dashboard">
+    <div class="disclaimer" id="physioBanner">
+      <span>🩺 <b>Template, not a prescription.</b> The ACL programme is preloaded from your chart — always follow your physiotherapist over this app. Stop and seek advice for sharp pain, giving way, or rapidly increasing swelling. Never force a painful range.</span>
+      <button class="mini-x" onclick="document.getElementById('physioBanner').remove()" aria-label="Dismiss">×</button>
+    </div>
+
+    <div class="hero-grid">
+      <article class="card hero-main">
+        <div class="card-label">TODAY’S REHAB <span id="todayDateLabel"></span></div>
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 200 200" role="img" aria-label="Daily progress ring">
+            <circle class="ring-bg" cx="100" cy="100" r="84"></circle>
+            <circle id="progressRing" class="ring-fg" cx="100" cy="100" r="84"></circle>
+          </svg>
+          <div class="ring-centre">
+            <div id="todayPct" class="ring-pct">0%</div>
+            <div id="todayCount" class="ring-sub">0 of 0 done</div>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div><span id="statRemaining">—</span><label>Remaining</label></div>
+          <div><span id="statNextTime">—</span><label>Next up</label></div>
+          <div><span id="statConsistency">—</span><label>Consistency</label></div>
+        </div>
+        <button id="startSessionBtn" class="btn btn-huge">▶ START MY SESSION</button>
+        <p class="micro" id="startHint">Full guided run — one exercise at a time, timer up front, no hiding.</p>
+      </article>
+
+      <div class="hero-side">
+        <article class="card countdown-card">
+          <div class="card-label">⏱ NEXT SESSION IN</div>
+          <div id="liveCountdown" class="big-count">—</div>
+          <div id="nextExerciseLabel" class="muted">No upcoming exercise scheduled.</div>
+          <div class="row gap">
+            <span class="pill pill-fire">🔥 <b id="statStreak">0</b> day streak</span>
+            <span class="pill">🏋️ <b id="statSessions">0</b> sessions</span>
+            <span class="pill pill-xp">⭐ <b id="statXP">0</b> XP · Lv <b id="statLevel">1</b></span>
+          </div>
+          <div class="xp-bar"><div id="xpBarFill"></div></div>
+          <div class="micro" id="xpLabel"></div>
+        </article>
+
+        <article class="card excuses-card" id="excusesCard">
+          <div class="card-label">🗣 YOUR EXCUSES TODAY</div>
+          <div id="excuseText" class="excuse-text">Your knee isn’t going to fix itself.</div>
+          <div id="excuseSub" class="micro">Overdue load: calm. For now.</div>
+          <div class="excuse-dots" id="excuseDots"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-row"><div class="card-label">🔔 UPCOMING REMINDERS</div><button class="link-btn" data-goto="schedule">Edit schedule →</button></div>
+          <ul id="upcomingList" class="plain-list"></ul>
+        </article>
+      </div>
+    </div>
+
+    <article class="card">
+      <div class="card-row">
+        <div><div class="card-label">🎯 TODAY’S MISSION</div><h2 id="missionTitle" style="margin:2px 0 0">Today’s exercises</h2></div>
+        <span id="missionSummary" class="pill"></span>
+      </div>
+      <div id="taskGroups"></div>
+      <div id="noTasks" class="empty hidden">
+        <div class="empty-emoji">🦵</div>
+        <h3>Nothing scheduled today.</h3>
+        <p>Your knee won’t schedule itself either. Add a slot in the Schedule or start the ACL programme.</p>
+        <button class="btn btn-primary" data-goto="schedule">Build today’s schedule</button>
+      </div>
+    </article>
+
+    <div class="grid-2">
+      <article class="card">
+        <div class="card-label">🏆 ACHIEVEMENTS</div>
+        <div id="achievementGrid" class="ach-grid"></div>
+      </article>
+      <article class="card">
+        <div class="card-label">🎯 WEEKLY CHALLENGES</div>
+        <div id="challengeList"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ EXERCISES / LIBRARY ============ -->
+  <section class="view" id="view-exercises">
+    <div class="section-head">
+      <div><h1>Exercise Library &amp; Builder</h1><p class="muted">Create your own. Edit the templates. Your physio outranks this app — adjust freely.</p></div>
+      <button id="addExerciseBtn" class="btn btn-primary">＋ ADD NEW EXERCISE</button>
+    </div>
+
+    <article class="card">
+      <div class="card-label">📚 REHABILITATION PROGRAMMES</div>
+      <div id="programmeChips" class="chip-row"></div>
+      <p class="micro" id="programmeDesc"></p>
+      <div class="row gap wrap">
+        <input id="newProgrammeName" type="text" placeholder="New programme name…" maxlength="60">
+        <button id="createProgrammeBtn" class="btn btn-ghost">Create from active exercises</button>
+        <button id="editProgrammeBtn" class="btn btn-ghost">Edit programme exercises</button>
+        <button id="deleteProgrammeBtn" class="btn btn-danger-ghost">Delete programme</button>
+      </div>
+      <p class="micro">Schedule slots pick exercises independently — a programme is your saved template set.</p>
+    </article>
+
+    <div class="toolbar card">
+      <input id="exerciseSearch" type="search" placeholder="🔍 Search exercises…">
+      <select id="exerciseFilterType"><option value="">All types</option><option value="timed">Timed</option><option value="reps">Repetitions</option><option value="mixed">Timed + Reps</option></select>
+      <select id="exerciseFilterStatus"><option value="">Active + paused</option><option value="active">Active only</option><option value="paused">Paused only</option></select>
+      <span class="micro" id="exerciseCountLabel"></span>
+      <span class="micro">Tip: drag cards to reorder.</span>
+    </div>
+
+    <div id="exerciseGrid" class="exercise-grid"></div>
+    <div id="noExercises" class="empty hidden"><div class="empty-emoji">🫥</div><h3>No exercises match.</h3><p>Create one — future you says thanks.</p></div>
+  </section>
+
+  <!-- ============ SCHEDULE ============ -->
+  <section class="view" id="view-schedule">
+    <div class="section-head">
+      <div><h1>Daily Schedule</h1><p class="muted">Morning / afternoon / evening / custom. Every slot is configurable — not every exercise belongs in every session.</p></div>
+      <button id="addSlotBtn" class="btn btn-primary">＋ ADD TIME SLOT</button>
+    </div>
+    <div id="slotList" class="slot-list"></div>
+    <p class="micro">Reminders fire at these times while the app (or installed PWA) is alive. Escalation and snooze live in Settings.</p>
+  </section>
+
+  <!-- ============ PROGRESS ============ -->
+  <section class="view" id="view-progress">
+    <div class="section-head"><div><h1>Progress Tracker</h1><p class="muted">Consistency beats heroics. We reward showing up safely — never exercising through pain.</p></div>
+    <button class="btn btn-ghost" id="exportBtn2">⬇ Export data</button></div>
+
+    <div class="stat-row">
+      <article class="card stat-card"><label>Total sessions</label><strong id="pSessions">0</strong><span class="micro">completed guided runs</span></article>
+      <article class="card stat-card"><label>Exercise completions</label><strong id="pCompletions">0</strong><span class="micro">all-time</span></article>
+      <article class="card stat-card"><label>Best streak</label><strong id="pBestStreak">0 days</strong><span class="micro">personal record</span></article>
+      <article class="card stat-card"><label>This week</label><strong id="pWeekAvg">—</strong><span class="micro">avg daily completion</span></article>
+    </div>
+
+    <div class="grid-2">
+      <article class="card">
+        <div class="card-label">📊 LAST 7 DAYS</div>
+        <div id="weekChart" class="bar-chart"></div>
+        <div id="weekCompare" class="micro"></div>
+      </article>
+      <article class="card">
+        <div class="card-label">🌡️ PAIN &amp; SWELLING LOG</div>
+        <form id="healthForm" class="stack">
+          <label>Pain today <b id="painVal">0</b>/10</label>
+          <input id="painRange" type="range" min="0" max="10" value="0">
+          <label>Swelling today <b id="swellVal">0</b>/10</label>
+          <input id="swellRange" type="range" min="0" max="10" value="0">
+          <textarea id="healthNote" rows="2" placeholder="Note for your physio… (optional)"></textarea>
+          <button class="btn btn-primary" type="submit">Save today’s check-in</button>
+        </form>
+        <div id="healthChartWrap"></div>
+        <ul id="healthList" class="plain-list"></ul>
+      </article>
+    </div>
+
+    <article class="card">
+      <div class="card-label" id="monthLabel">🗓 THIS MONTH</div>
+      <div id="monthCalendar" class="month-grid"></div>
+      <div class="legend"><span class="sw done"></span> 100% <span class="sw half"></span> ≥50% <span class="sw some"></span> started <span class="sw none"></span> scheduled, none <span class="sw miss"></span> nothing scheduled</div>
+    </article>
+
+    <div class="grid-2">
+      <article class="card"><div class="card-label">📝 TODAY’S NOTE</div>
+        <textarea id="dayNote" rows="4" placeholder="How did it feel? What did your physio say?"></textarea>
+        <button id="saveDayNoteBtn" class="btn btn-ghost">Save note</button>
+      </article>
+      <article class="card"><div class="card-label">🕘 RECENT HISTORY</div><ul id="historyList" class="plain-list"></ul></article>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="view" id="view-settings">
+    <h1>Settings</h1>
+    <div class="grid-2">
+      <article class="card">
+        <div class="card-label">🔔 REMINDERS &amp; ESCALATION</div>
+        <div class="setting-row"><span>Browser notifications<small id="notifStatus">Checking…</small></span><button id="requestNotifBtn" class="btn btn-primary">Enable notifications</button></div>
+        <div class="setting-row"><span>Send me a test<small>Only works if permission is granted.</small></span><button id="testNotifBtn" class="btn btn-ghost">Test notification</button></div>
+        <label class="fld">Reminder repeat interval
+          <select id="setInterval"><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every 60 minutes</option><option value="120">Every 2 hours</option></select></label>
+        <label class="fld">Snooze length
+          <select id="setSnooze"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
+        <p class="micro">Escalation: ① friendly → ② sarcastic → ③ extremely persistent → ④ “You still haven’t completed today’s rehabilitation.” Snoozed exercises stay <b>pending</b> — snooze is not done.</p>
+        <p class="micro" id="notifHonest"></p>
+      </article>
+
+      <article class="card">
+        <div class="card-label">🎧 TIMER &amp; SESSION</div>
+        <label class="switch-row"><span>Completion sound<small>Beeps when a timer / set finishes</small></span><input type="checkbox" id="setSound"></label>
+        <label class="switch-row"><span>Vibration<small>On supported devices</small></span><input type="checkbox" id="setVibration"></label>
+        <label class="switch-row"><span>Auto-move to next exercise<small>After you confirm completion</small></span><input type="checkbox" id="setAutoNext"></label>
+        <label class="fld">Theme
+          <select id="setTheme"><option value="dark">Dark navy</option><option value="light">Light</option></select></label>
+        <button id="dataGotoSchedule" class="btn btn-ghost">🗓 Edit daily schedule</button>
+      </article>
+
+      <article class="card">
+        <div class="card-label">💾 DATA</div>
+        <div class="row gap wrap">
+          <button id="exportBtn" class="btn btn-primary">⬇ Export backup (JSON)</button>
+          <label class="btn btn-ghost file-btn">⬆ Restore backup<input id="importFile" type="file" accept="application/json,.json" hidden></label>
+        </div>
+        <p class="micro">Everything — exercises, programmes, schedule, progress, settings — is stored in this browser (localStorage) and in your exported backup. Clearing site data erases it, which is why backups exist.</p>
+      </article>
+
+      <article class="card danger-zone">
+        <div class="card-label">⚠️ DANGER ZONE</div>
+        <p class="micro">Reset progress keeps your exercises &amp; schedule. Reset everything restores the app to first-run state. Both ask first.</p>
+        <div class="row gap wrap">
+          <button id="resetProgressBtn" class="btn btn-ghost">Reset progress only</button>
+          <button id="resetAllBtn" class="btn btn-danger">Reset everything</button>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="Main mobile">
+  <button class="tab active" data-view="dashboard">🏠<span>Home</span></button>
+  <button class="tab" data-view="exercises">💪<span>Exercises</span></button>
+  <button class="tab psycho-mini" id="psychoBottomBtn">⚡<span>PSYCHO</span></button>
+  <button class="tab" data-view="schedule">🗓️<span>Schedule</span></button>
+  <button class="tab" data-view="progress">📈<span>Progress</span></button>
+</nav>
+
+<!-- ============ EXERCISE FORM MODAL ============ -->
+<div class="modal-backdrop hidden" id="exerciseModal">
+  <div class="modal modal-lg" role="dialog" aria-modal="true">
+    <div class="modal-head"><h2 id="exerciseModalTitle">New exercise</h2><button class="mini-x" data-close="exerciseModal">×</button></div>
+    <form id="exerciseForm">
+      <input type="hidden" id="fId">
+      <div class="form-grid">
+        <label class="fld">Exercise name *<input id="fName" required maxlength="80" placeholder="e.g. Heel Props"></label>
+        <label class="fld">Emoji / icon<input id="fEmoji" maxlength="4" placeholder="🦵"></label>
+        <label class="fld">Category<input id="fCategory" maxlength="40" placeholder="Knee Extension"></label>
+        <label class="fld">Image URL (optional)<input id="fImageUrl" type="url" placeholder="https://… (direct image link)"></label>
+        <label class="fld">Video URL (optional, opens in new tab)<input id="fVideoUrl" type="url" placeholder="https://…"></label>
+        <label class="fld">Reminder frequency
+          <select id="fReminderFreq"><option>1× daily</option><option>2× daily</option><option selected>2–3× daily</option><option>3× daily</option><option>3–5× daily</option><option>Custom (see notes)</option></select></label>
+        <label class="fld">Type
+          <select id="fType"><option value="timed">Timed countdown</option><option value="reps">Repetitions</option><option value="mixed">Timed + Reps (hold per rep)</option></select></label>
+        <label class="fld">Sets<input id="fSets" type="number" min="1" max="20" value="3"></label>
+        <label class="fld">Reps per set<input id="fReps" type="number" min="0" max="200" value="10"></label>
+        <label class="fld">Hold per rep (sec)<input id="fHoldSec" type="number" min="0" max="300" value="0"></label>
+        <label class="fld">Work duration per set (sec, timed)<input id="fWorkSec" type="number" min="5" max="3600" value="60"></label>
+        <label class="fld">Rest between sets (sec)<input id="fRestSec" type="number" min="0" max="600" value="30"></label>
+        <label class="fld">Est. completion (min, 0 = auto)<input id="fEstMin" type="number" min="0" max="600" value="0"></label>
+      </div>
+      <label class="fld">Instructions (one step per line)
+        <textarea id="fDesc" rows="3" placeholder="Step one…&#10;Step two…"></textarea></label>
+      <div class="form-grid">
+        <label class="fld">Your notes<textarea id="fNotes" rows="2" placeholder="Physio tweaks, tolerance…"></textarea></label>
+        <label class="fld">Status
+          <select id="fActive"><option value="1">Active</option><option value="0">Paused</option></select></label>
+      </div>
+      <div class="warn-box">Don’t force painful movement. If your physio prescribed different sets/reps, their numbers win — edit this exercise to match.</div>
+      <div class="row end gap"><button type="button" class="btn btn-ghost" data-close="exerciseModal">Cancel</button><button class="btn btn-primary" type="submit">Save exercise</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ PROGRAMME EDIT MODAL ============ -->
+<div class="modal-backdrop hidden" id="programmeModal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><h2 id="programmeModalTitle">Edit programme</h2><button class="mini-x" data-close="programmeModal">×</button></div>
+    <form id="programmeForm">
+      <input type="hidden" id="pId">
+      <label class="fld">Programme name<input id="pName" required maxlength="60"></label>
+      <label class="fld">Description<textarea id="pDesc" rows="2"></textarea></label>
+      <div class="card-label" style="margin-top:10px">INCLUDE THESE EXERCISES</div>
+      <div id="programmeExerciseChecks" class="check-list"></div>
+      <div class="row end gap"><button type="button" class="btn btn-ghost" data-close="programmeModal">Cancel</button><button class="btn btn-primary" type="submit">Save programme</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ CONFIRM MODAL ============ -->
+<div class="modal-backdrop hidden" id="confirmModal">
+  <div class="modal modal-sm" role="alertdialog" aria-modal="true">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p id="confirmMsg" class="muted"></p>
+    <div class="row end gap">
+      <button id="confirmCancel" class="btn btn-ghost">Cancel</button>
+      <button id="confirmOk" class="btn btn-danger">Yes, do it</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ WORKOUT / PSYCHO MODE OVERLAY ============ -->
+<div id="workoutOverlay" class="workout-overlay hidden" aria-live="polite">
+  <div class="wo-top">
+    <div class="wo-brand">⚡ <span id="woModeLabel">PSYCHO MODE</span></div>
+    <div class="wo-session-progress"><div id="woSessionBar"><div id="woSessionBarFill"></div></div><span id="woSessionCount"></span></div>
+    <div class="row gap">
+      <label class="lock-toggle" title="Session Lock: asks before you bail. Emergency exit always works."><input type="checkbox" id="sessionLockToggle" checked> 🔒 Session Lock</label>
+      <button id="woEmergencyExit" class="btn btn-danger-ghost">🚨 Emergency exit</button>
+      <button id="woCloseBtn" class="btn btn-ghost">End session</button>
+    </div>
+  </div>
+
+  <div class="wo-body">
+    <div class="wo-main">
+      <div class="wo-category" id="woCategory"></div>
+      <h1 id="woTitle">Exercise</h1>
+      <ul id="woInstructions" class="wo-instructions"></ul>
+      <div id="woVideoWrap"></div>
+
+      <div class="wo-timer-ring">
+        <svg viewBox="0 0 200 200"><circle class="ring-bg" cx="100" cy="100" r="88"></circle><circle id="woRing" class="ring-fg" cx="100" cy="100" r="88"></circle></svg>
+        <div class="wo-timer-centre">
+          <div id="woTimerText" class="wo-timer-text">00:00</div>
+          <div id="woPhaseLabel" class="wo-phase">READY</div>
+          <div id="woSetLabel" class="wo-set">Set 1 of 3</div>
+        </div>
+      </div>
+
+      <div id="woReps" class="wo-reps hidden">
+        <button id="repMinus" class="rep-btn" aria-label="Decrease reps">−</button>
+        <div class="rep-count"><div id="repCountText">0</div><small>REPS DONE</small></div>
+        <button id="repPlus" class="rep-btn" aria-label="Increase reps">+</button>
+      </div>
+      <div id="woElapsed" class="micro"></div>
+      <div id="woSetPills" class="set-pills"></div>
+
+      <div class="wo-controls" id="woControls">
+        <button id="woReset" class="btn btn-ghost">↺ Reset</button>
+        <button id="woMainBtn" class="btn btn-huge wo-start">▶ START</button>
+        <button id="woCompleteSetBtn" class="btn btn-primary hidden">✓ Complete set</button>
+      </div>
+      <div class="wo-motivation" id="woMotivation">“Motivation is a rumour. Systems rehab knees.”</div>
+    </div>
+
+    <aside class="wo-side">
+      <article class="card"><div class="card-label">UP NEXT</div><div id="woNextList"></div></article>
+      <article class="card"><div class="card-label">THIS SESSION</div><div id="woSessionStats">—</div>
+        <button id="woSkipBtn" class="btn btn-ghost" style="margin-top:10px">Skip this exercise</button>
+      </article>
+      <p class="micro">Session Lock makes leaving a conscious choice — it never traps you or blocks emergency controls / your phone. Pain? Stop. That’s always allowed.</p>
+    </aside>
+  </div>
+
+  <div id="woFinishPanel" class="wo-finish hidden">
+    <div class="modal">
+      <div class="empty-emoji" id="woFinishEmoji">🎉</div>
+      <h2 id="woFinishTitle">Set complete!</h2>
+      <p id="woFinishText" class="muted"></p>
+      <div id="woAskBlock">
+        <p><b>Did you complete it as prescribed — controlled and pain-free?</b></p>
+        <div class="stack gap">
+          <button id="woYesBtn" class="btn btn-primary btn-huge">✓ Yes — completed (+40 XP)</button>
+          <button id="woPartialBtn" class="btn btn-ghost">◐ Partially — log the sets I did (+15 XP)</button>
+          <button id="woStopPainBtn" class="btn btn-danger-ghost">🛑 Stopped due to pain — log &amp; end</button>
+        </div>
+        <p class="micro">No XP for grinding through pain. Stopping is a correct answer.</p>
+      </div>
+      <button id="woFinishContinue" class="btn btn-primary btn-huge hidden">Continue →</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastWrap" aria-live="polite"></div>
+<canvas id="confettiCanvas"></canvas>
+<div id="overdueBanner" class="overdue-banner hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

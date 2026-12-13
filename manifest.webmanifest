@@ -1,0 +1,15 @@
+{
+  "name": "PROJECT PSYCHO — Knee Rehab, No Excuses",
+  "short_name": "PSYCHO",
+  "description": "Interactive ACL rehabilitation reminder and exercise tracker. Your excuses don't heal your knee.",
+  "id": ".",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050b1a",
+  "theme_color": "#050b1a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
