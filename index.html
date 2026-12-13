@@ -3,152 +3,202 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#050b1a">
+<meta name="theme-color" content="#060b18">
 <meta name="description" content="PROJECT PSYCHO — Your knee rehab. Your discipline. No excuses.">
 <title>PROJECT PSYCHO — No Excuses Rehab</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Archivo:wght@700;800;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Archivo:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="bg-glow g1"></div><div class="bg-glow g2"></div>
 
-<header class="topbar">
-  <div class="brand">
-    <div class="brand-mark" aria-hidden="true">P<span>S</span></div>
-    <div>
-      <div class="brand-name">PROJECT <b>PSYCHO</b></div>
-      <div class="brand-tag">YOUR EXCUSES DON’T HEAL YOUR KNEE.</div>
-    </div>
-  </div>
-  <div class="top-actions">
+<header class="appbar">
+  <a class="brand" href="#" aria-label="PROJECT PSYCHO home" onclick="showView('dashboard');return false;">
+    <span class="brand-mark" aria-hidden="true"><span class="bm-p">P</span><span class="bm-s">S</span></span>
+    <span class="brand-copy">
+      <span class="brand-name">PROJECT <b>PSYCHO</b></span>
+      <span class="brand-tag">YOUR EXCUSES DON’T HEAL YOUR KNEE.</span>
+    </span>
+  </a>
+
+  <nav class="main-nav" aria-label="Main">
+    <button class="tab" data-view="dashboard">
+      <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>Dashboard</button>
+    <button class="tab" data-view="exercises">
+      <svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M3.5 8.5v7M17.5 6.5v11M20.5 8.5v7M6.5 12h11"/></svg>Exercises</button>
+    <button class="tab" data-view="schedule">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg>Schedule</button>
+    <button class="tab" data-view="progress">
+      <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</button>
+    <button class="tab" data-view="settings">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Settings</button>
+  </nav>
+
+  <div class="appbar-actions">
     <button id="themeBtn" class="icon-btn" title="Toggle theme" aria-label="Toggle theme">☀️</button>
-    <button id="notifBtnTop" class="icon-btn" title="Notifications" aria-label="Notification settings">🔔</button>
-    <button id="psychoTopBtn" class="btn btn-danger hide-sm">⚡ PSYCHO MODE</button>
+    <button id="notifBtnTop" class="icon-btn hide-md" title="Notification settings" aria-label="Notification settings">
+      <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+    </button>
+    <button id="settingsTopBtn" class="icon-btn show-md" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </button>
+    <button id="psychoTopBtn" class="btn btn-danger hide-md">⚡ PSYCHO MODE</button>
   </div>
 </header>
-
-<nav class="tabs" role="tablist" aria-label="Main">
-  <button class="tab active" data-view="dashboard">🏠 Dashboard</button>
-  <button class="tab" data-view="exercises">💪 Exercises</button>
-  <button class="tab" data-view="schedule">🗓️ Schedule</button>
-  <button class="tab" data-view="progress">📈 Progress</button>
-  <button class="tab" data-view="settings">⚙️ Settings</button>
-</nav>
 
 <main id="app">
 
   <!-- ============ DASHBOARD ============ -->
   <section class="view active" id="view-dashboard">
+    <div class="page-head">
+      <div>
+        <p class="eyebrow" id="todayDateLabel">TODAY</p>
+        <h1>Today’s rehab</h1>
+      </div>
+      <span class="status-chip" id="statusChip"><span class="dot"></span><span>On track</span></span>
+    </div>
+
+    <div id="alertHost"></div>
+
     <div class="disclaimer" id="physioBanner">
-      <span>🩺 <b>Template, not a prescription.</b> The ACL programme is preloaded from your chart — always follow your physiotherapist over this app. Stop and seek advice for sharp pain, giving way, or rapidly increasing swelling. Never force a painful range.</span>
+      <span>🩺 <b>Template, not a prescription.</b> The ACL programme is preloaded from your chart — always follow your physiotherapist. Stop and seek advice for sharp pain, giving way, or rapidly increasing swelling. Never force a painful range.</span>
       <button class="mini-x" onclick="document.getElementById('physioBanner').remove()" aria-label="Dismiss">×</button>
     </div>
 
-    <div class="hero-grid">
-      <article class="card hero-main">
-        <div class="card-label">TODAY’S REHAB <span id="todayDateLabel"></span></div>
-        <div class="ring-wrap">
-          <svg class="ring" viewBox="0 0 200 200" role="img" aria-label="Daily progress ring">
-            <circle class="ring-bg" cx="100" cy="100" r="84"></circle>
-            <circle id="progressRing" class="ring-fg" cx="100" cy="100" r="84"></circle>
-          </svg>
-          <div class="ring-centre">
-            <div id="todayPct" class="ring-pct">0%</div>
-            <div id="todayCount" class="ring-sub">0 of 0 done</div>
+    <div class="dash-grid">
+      <section class="card hero">
+        <div class="hero-main">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 200 200" role="img" aria-label="Daily progress ring">
+              <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+              <circle class="ring-bg" cx="100" cy="100" r="84"></circle>
+              <circle id="progressRing" class="ring-fg" cx="100" cy="100" r="84" stroke="url(#ringGrad)"></circle>
+            </svg>
+            <div class="ring-centre">
+              <div id="todayPct" class="ring-pct">0%</div>
+              <div id="todayCount" class="ring-sub">0 of 0 done</div>
+            </div>
+          </div>
+          <div class="hero-copy">
+            <div class="next-block">
+              <p class="eyebrow">NEXT SESSION IN</p>
+              <div id="liveCountdown" class="big-count">—</div>
+              <p id="nextExerciseLabel" class="muted">No upcoming exercise scheduled.</p>
+            </div>
+            <button id="startSessionBtn" class="btn btn-primary btn-lg btn-block">▶ Start my session</button>
+            <p class="micro center" id="startHint">One exercise at a time. Timer up front. Nothing to forget.</p>
           </div>
         </div>
-        <div class="hero-stats">
+        <div class="hero-metrics">
           <div><span id="statRemaining">—</span><label>Remaining</label></div>
-          <div><span id="statNextTime">—</span><label>Next up</label></div>
+          <div><span id="statNextTime">—</span><label>Next time</label></div>
           <div><span id="statConsistency">—</span><label>Consistency</label></div>
         </div>
-        <button id="startSessionBtn" class="btn btn-huge">▶ START MY SESSION</button>
-        <p class="micro" id="startHint">Full guided run — one exercise at a time, timer up front, no hiding.</p>
-      </article>
+      </section>
 
-      <div class="hero-side">
-        <article class="card countdown-card">
-          <div class="card-label">⏱ NEXT SESSION IN</div>
-          <div id="liveCountdown" class="big-count">—</div>
-          <div id="nextExerciseLabel" class="muted">No upcoming exercise scheduled.</div>
-          <div class="row gap">
-            <span class="pill pill-fire">🔥 <b id="statStreak">0</b> day streak</span>
-            <span class="pill">🏋️ <b id="statSessions">0</b> sessions</span>
-            <span class="pill pill-xp">⭐ <b id="statXP">0</b> XP · Lv <b id="statLevel">1</b></span>
-          </div>
+      <aside class="card coach">
+        <header class="coach-head">
+          <span class="coach-avatar" aria-hidden="true">⚡</span>
+          <span class="coach-id"><b>PSYCHO COACH</b><small>Live attitude adjustment</small></span>
+          <span class="live-dot" title="Active"></span>
+        </header>
+        <blockquote id="excuseText" class="excuse-text">Your knee isn’t going to fix itself.</blockquote>
+        <p id="excuseSub" class="micro">Overdue load: calm. For now.</p>
+        <div class="excuse-dots" id="excuseDots"></div>
+
+        <div class="coach-stats">
+          <div><b id="statStreak">0</b><span>Day streak</span></div>
+          <div><b id="statSessions">0</b><span>Sessions</span></div>
+          <div><b id="statXP">0</b><span>XP · Lv <i id="statLevel">1</i></span></div>
+        </div>
+        <div class="xp">
           <div class="xp-bar"><div id="xpBarFill"></div></div>
-          <div class="micro" id="xpLabel"></div>
-        </article>
+          <div class="micro row-between"><span id="xpLabel">0 / 300 XP</span><span>Level up at 300</span></div>
+        </div>
 
-        <article class="card excuses-card" id="excusesCard">
-          <div class="card-label">🗣 YOUR EXCUSES TODAY</div>
-          <div id="excuseText" class="excuse-text">Your knee isn’t going to fix itself.</div>
-          <div id="excuseSub" class="micro">Overdue load: calm. For now.</div>
-          <div class="excuse-dots" id="excuseDots"></div>
-        </article>
-
-        <article class="card">
-          <div class="card-row"><div class="card-label">🔔 UPCOMING REMINDERS</div><button class="link-btn" data-goto="schedule">Edit schedule →</button></div>
+        <div class="coach-upcoming">
+          <div class="row-between"><span class="section-label">Upcoming reminders</span><button class="link-btn" data-goto="schedule">Edit</button></div>
           <ul id="upcomingList" class="plain-list"></ul>
-        </article>
-      </div>
+        </div>
+      </aside>
     </div>
 
-    <article class="card">
-      <div class="card-row">
-        <div><div class="card-label">🎯 TODAY’S MISSION</div><h2 id="missionTitle" style="margin:2px 0 0">Today’s exercises</h2></div>
-        <span id="missionSummary" class="pill"></span>
-      </div>
+    <section class="card mission">
+      <header class="mission-head">
+        <div>
+          <p class="eyebrow">TODAY’S PLAN</p>
+          <h2>Your exercises</h2>
+        </div>
+        <div class="mission-meta">
+          <span id="missionSummary" class="chip">0/0</span>
+          <div class="mission-progress"><div id="missionBar"></div></div>
+        </div>
+      </header>
       <div id="taskGroups"></div>
       <div id="noTasks" class="empty hidden">
         <div class="empty-emoji">🦵</div>
         <h3>Nothing scheduled today.</h3>
-        <p>Your knee won’t schedule itself either. Add a slot in the Schedule or start the ACL programme.</p>
+        <p>Your knee won’t schedule itself either. Add a slot, or start the session and we’ll load your programme.</p>
         <button class="btn btn-primary" data-goto="schedule">Build today’s schedule</button>
       </div>
-    </article>
+    </section>
 
     <div class="grid-2">
-      <article class="card">
-        <div class="card-label">🏆 ACHIEVEMENTS</div>
+      <section class="card">
+        <header class="card-head"><div><p class="eyebrow">MILESTONES</p><h2>Achievements</h2></div></header>
         <div id="achievementGrid" class="ach-grid"></div>
-      </article>
-      <article class="card">
-        <div class="card-label">🎯 WEEKLY CHALLENGES</div>
+      </section>
+      <section class="card">
+        <header class="card-head"><div><p class="eyebrow">THIS WEEK</p><h2>Weekly challenges</h2></div></header>
         <div id="challengeList"></div>
-      </article>
+      </section>
     </div>
   </section>
 
   <!-- ============ EXERCISES / LIBRARY ============ -->
   <section class="view" id="view-exercises">
-    <div class="section-head">
-      <div><h1>Exercise Library &amp; Builder</h1><p class="muted">Create your own. Edit the templates. Your physio outranks this app — adjust freely.</p></div>
-      <button id="addExerciseBtn" class="btn btn-primary">＋ ADD NEW EXERCISE</button>
+    <div class="page-head">
+      <div><p class="eyebrow">LIBRARY &amp; BUILDER</p><h1>Exercises</h1><p class="sub">Create your own, edit the templates. Your physio outranks this app.</p></div>
+      <button id="addExerciseBtn" class="btn btn-primary">＋ New exercise</button>
     </div>
 
-    <article class="card">
-      <div class="card-label">📚 REHABILITATION PROGRAMMES</div>
+    <section class="card programme-card">
+      <header class="card-head">
+        <div><p class="eyebrow">PROGRAMMES</p><h2>Your templates</h2></div>
+        <div class="row gap wrap">
+          <button id="editProgrammeBtn" class="btn btn-ghost btn-sm">Edit active</button>
+          <details class="more">
+            <summary class="btn btn-ghost btn-sm" aria-label="Programme actions">⋯</summary>
+            <div class="menu">
+              <button id="deleteProgrammeBtn" class="menu-item danger">Delete programme</button>
+            </div>
+          </details>
+        </div>
+      </header>
       <div id="programmeChips" class="chip-row"></div>
       <p class="micro" id="programmeDesc"></p>
-      <div class="row gap wrap">
-        <input id="newProgrammeName" type="text" placeholder="New programme name…" maxlength="60">
-        <button id="createProgrammeBtn" class="btn btn-ghost">Create from active exercises</button>
-        <button id="editProgrammeBtn" class="btn btn-ghost">Edit programme exercises</button>
-        <button id="deleteProgrammeBtn" class="btn btn-danger-ghost">Delete programme</button>
+      <div class="programme-new">
+        <input id="newProgrammeName" type="text" placeholder="Name a new programme…" maxlength="60">
+        <button id="createProgrammeBtn" class="btn btn-ghost">Create from active</button>
       </div>
-      <p class="micro">Schedule slots pick exercises independently — a programme is your saved template set.</p>
-    </article>
+    </section>
 
-    <div class="toolbar card">
-      <input id="exerciseSearch" type="search" placeholder="🔍 Search exercises…">
-      <select id="exerciseFilterType"><option value="">All types</option><option value="timed">Timed</option><option value="reps">Repetitions</option><option value="mixed">Timed + Reps</option></select>
-      <select id="exerciseFilterStatus"><option value="">Active + paused</option><option value="active">Active only</option><option value="paused">Paused only</option></select>
+    <div class="toolbar">
+      <label class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="exerciseSearch" type="search" placeholder="Search exercises…">
+      </label>
+      <select id="exerciseFilterType" aria-label="Filter by type">
+        <option value="">All types</option><option value="timed">Timed</option><option value="reps">Repetitions</option><option value="mixed">Timed + Reps</option>
+      </select>
+      <select id="exerciseFilterStatus" aria-label="Filter by status">
+        <option value="">Active + paused</option><option value="active">Active only</option><option value="paused">Paused only</option>
+      </select>
       <span class="micro" id="exerciseCountLabel"></span>
-      <span class="micro">Tip: drag cards to reorder.</span>
     </div>
 
     <div id="exerciseGrid" class="exercise-grid"></div>
@@ -157,118 +207,125 @@
 
   <!-- ============ SCHEDULE ============ -->
   <section class="view" id="view-schedule">
-    <div class="section-head">
-      <div><h1>Daily Schedule</h1><p class="muted">Morning / afternoon / evening / custom. Every slot is configurable — not every exercise belongs in every session.</p></div>
-      <button id="addSlotBtn" class="btn btn-primary">＋ ADD TIME SLOT</button>
+    <div class="page-head">
+      <div><p class="eyebrow">DAILY RHYTHM</p><h1>Schedule</h1><p class="sub">Morning, afternoon, evening or custom. Change times, add exercises, skip what doesn’t belong.</p></div>
+      <button id="addSlotBtn" class="btn btn-primary">＋ Add time slot</button>
     </div>
     <div id="slotList" class="slot-list"></div>
-    <p class="micro">Reminders fire at these times while the app (or installed PWA) is alive. Escalation and snooze live in Settings.</p>
+    <p class="micro note">Reminders fire at these times while the app or installed PWA is running. Escalation and snooze intervals live in Settings.</p>
   </section>
 
   <!-- ============ PROGRESS ============ -->
   <section class="view" id="view-progress">
-    <div class="section-head"><div><h1>Progress Tracker</h1><p class="muted">Consistency beats heroics. We reward showing up safely — never exercising through pain.</p></div>
-    <button class="btn btn-ghost" id="exportBtn2">⬇ Export data</button></div>
+    <div class="page-head">
+      <div><p class="eyebrow">THE RECEIPTS</p><h1>Progress</h1><p class="sub">Consistency beats heroics. We reward showing up safely — never exercising through pain.</p></div>
+      <button class="btn btn-ghost" id="exportBtn2">Export data</button>
+    </div>
 
     <div class="stat-row">
-      <article class="card stat-card"><label>Total sessions</label><strong id="pSessions">0</strong><span class="micro">completed guided runs</span></article>
-      <article class="card stat-card"><label>Exercise completions</label><strong id="pCompletions">0</strong><span class="micro">all-time</span></article>
-      <article class="card stat-card"><label>Best streak</label><strong id="pBestStreak">0 days</strong><span class="micro">personal record</span></article>
-      <article class="card stat-card"><label>This week</label><strong id="pWeekAvg">—</strong><span class="micro">avg daily completion</span></article>
+      <article class="card stat-card"><span class="stat-icon">🏋️</span><label>Total sessions</label><strong id="pSessions">0</strong><span class="micro">guided runs completed</span></article>
+      <article class="card stat-card"><span class="stat-icon">✅</span><label>Completions</label><strong id="pCompletions">0</strong><span class="micro">exercises all-time</span></article>
+      <article class="card stat-card"><span class="stat-icon">🔥</span><label>Best streak</label><strong id="pBestStreak">0 days</strong><span class="micro">personal record</span></article>
+      <article class="card stat-card"><span class="stat-icon">📈</span><label>This week</label><strong id="pWeekAvg">—</strong><span class="micro">avg daily completion</span></article>
     </div>
 
     <div class="grid-2">
-      <article class="card">
-        <div class="card-label">📊 LAST 7 DAYS</div>
+      <section class="card">
+        <header class="card-head"><div><p class="eyebrow">LAST 7 DAYS</p><h2>Daily completion</h2></div></header>
         <div id="weekChart" class="bar-chart"></div>
-        <div id="weekCompare" class="micro"></div>
-      </article>
-      <article class="card">
-        <div class="card-label">🌡️ PAIN &amp; SWELLING LOG</div>
+        <p id="weekCompare" class="micro compare"></p>
+      </section>
+      <section class="card">
+        <header class="card-head"><div><p class="eyebrow">LISTEN TO THE KNEE</p><h2>Pain &amp; swelling</h2></div></header>
         <form id="healthForm" class="stack">
-          <label>Pain today <b id="painVal">0</b>/10</label>
+          <label class="slider-label">Pain today <span><b id="painVal">0</b>/10</span></label>
           <input id="painRange" type="range" min="0" max="10" value="0">
-          <label>Swelling today <b id="swellVal">0</b>/10</label>
+          <label class="slider-label">Swelling today <span><b id="swellVal">0</b>/10</span></label>
           <input id="swellRange" type="range" min="0" max="10" value="0">
           <textarea id="healthNote" rows="2" placeholder="Note for your physio… (optional)"></textarea>
           <button class="btn btn-primary" type="submit">Save today’s check-in</button>
         </form>
         <div id="healthChartWrap"></div>
         <ul id="healthList" class="plain-list"></ul>
-      </article>
+      </section>
     </div>
 
-    <article class="card">
-      <div class="card-label" id="monthLabel">🗓 THIS MONTH</div>
+    <section class="card">
+      <header class="card-head"><div><p class="eyebrow" id="monthLabel">THIS MONTH</p><h2>Calendar</h2></div></header>
       <div id="monthCalendar" class="month-grid"></div>
-      <div class="legend"><span class="sw done"></span> 100% <span class="sw half"></span> ≥50% <span class="sw some"></span> started <span class="sw none"></span> scheduled, none <span class="sw miss"></span> nothing scheduled</div>
-    </article>
+      <div class="legend"><span class="sw done"></span> 100% <span class="sw half"></span> ≥50% <span class="sw some"></span> started <span class="sw none"></span> none</div>
+    </section>
 
     <div class="grid-2">
-      <article class="card"><div class="card-label">📝 TODAY’S NOTE</div>
+      <section class="card"><header class="card-head"><div><p class="eyebrow">JOURNAL</p><h2>Today’s note</h2></div></header>
         <textarea id="dayNote" rows="4" placeholder="How did it feel? What did your physio say?"></textarea>
         <button id="saveDayNoteBtn" class="btn btn-ghost">Save note</button>
-      </article>
-      <article class="card"><div class="card-label">🕘 RECENT HISTORY</div><ul id="historyList" class="plain-list"></ul></article>
+      </section>
+      <section class="card"><header class="card-head"><div><p class="eyebrow">TIMELINE</p><h2>Recent history</h2></div></header><ul id="historyList" class="plain-list history"></ul></section>
     </div>
   </section>
 
   <!-- ============ SETTINGS ============ -->
   <section class="view" id="view-settings">
-    <h1>Settings</h1>
+    <div class="page-head"><div><p class="eyebrow">CONTROL ROOM</p><h1>Settings</h1></div></div>
     <div class="grid-2">
-      <article class="card">
-        <div class="card-label">🔔 REMINDERS &amp; ESCALATION</div>
-        <div class="setting-row"><span>Browser notifications<small id="notifStatus">Checking…</small></span><button id="requestNotifBtn" class="btn btn-primary">Enable notifications</button></div>
-        <div class="setting-row"><span>Send me a test<small>Only works if permission is granted.</small></span><button id="testNotifBtn" class="btn btn-ghost">Test notification</button></div>
+      <section class="card">
+        <header class="card-head"><div><p class="eyebrow">REMINDERS</p><h2>Notifications &amp; escalation</h2></div></header>
+        <div class="setting-row"><span>Browser notifications<small id="notifStatus">Checking…</small></span><button id="requestNotifBtn" class="btn btn-primary btn-sm">Enable</button></div>
+        <div class="setting-row"><span>Send a test<small>Only fires if permission is granted.</small></span><button id="testNotifBtn" class="btn btn-ghost btn-sm">Test</button></div>
         <label class="fld">Reminder repeat interval
           <select id="setInterval"><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option><option value="30">Every 30 minutes</option><option value="60">Every 60 minutes</option><option value="120">Every 2 hours</option></select></label>
         <label class="fld">Snooze length
           <select id="setSnooze"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">1 hour</option></select></label>
-        <p class="micro">Escalation: ① friendly → ② sarcastic → ③ extremely persistent → ④ “You still haven’t completed today’s rehabilitation.” Snoozed exercises stay <b>pending</b> — snooze is not done.</p>
+        <p class="micro">① Friendly → ② Sarcastic → ③ Extremely persistent → ④ “You still haven’t completed today’s rehabilitation.” Snoozed exercises stay <b>pending</b> — snooze is not done.</p>
         <p class="micro" id="notifHonest"></p>
-      </article>
+      </section>
 
-      <article class="card">
-        <div class="card-label">🎧 TIMER &amp; SESSION</div>
-        <label class="switch-row"><span>Completion sound<small>Beeps when a timer / set finishes</small></span><input type="checkbox" id="setSound"></label>
-        <label class="switch-row"><span>Vibration<small>On supported devices</small></span><input type="checkbox" id="setVibration"></label>
-        <label class="switch-row"><span>Auto-move to next exercise<small>After you confirm completion</small></span><input type="checkbox" id="setAutoNext"></label>
+      <section class="card">
+        <header class="card-head"><div><p class="eyebrow">TIMER</p><h2>Session behaviour</h2></div></header>
+        <label class="switch-row"><span>Completion sound<small>Beeps when a timer or set finishes</small></span><span class="switch"><input type="checkbox" id="setSound"><i></i></span></label>
+        <label class="switch-row"><span>Vibration<small>On supported devices</small></span><span class="switch"><input type="checkbox" id="setVibration"><i></i></span></label>
+        <label class="switch-row"><span>Auto-move to next exercise<small>After you confirm completion</small></span><span class="switch"><input type="checkbox" id="setAutoNext"><i></i></span></label>
         <label class="fld">Theme
           <select id="setTheme"><option value="dark">Dark navy</option><option value="light">Light</option></select></label>
-        <button id="dataGotoSchedule" class="btn btn-ghost">🗓 Edit daily schedule</button>
-      </article>
+        <button id="dataGotoSchedule" class="btn btn-ghost btn-sm">Edit daily schedule</button>
+      </section>
 
-      <article class="card">
-        <div class="card-label">💾 DATA</div>
+      <section class="card">
+        <header class="card-head"><div><p class="eyebrow">YOUR DATA</p><h2>Backup &amp; restore</h2></div></header>
         <div class="row gap wrap">
-          <button id="exportBtn" class="btn btn-primary">⬇ Export backup (JSON)</button>
-          <label class="btn btn-ghost file-btn">⬆ Restore backup<input id="importFile" type="file" accept="application/json,.json" hidden></label>
+          <button id="exportBtn" class="btn btn-primary">Export backup</button>
+          <label class="btn btn-ghost file-btn">Restore<input id="importFile" type="file" accept="application/json,.json" hidden></label>
         </div>
-        <p class="micro">Everything — exercises, programmes, schedule, progress, settings — is stored in this browser (localStorage) and in your exported backup. Clearing site data erases it, which is why backups exist.</p>
-      </article>
+        <p class="micro">Exercises, programmes, schedule, progress and settings live in this browser (localStorage) and in your backup file. Clearing site data erases them — that’s why backups exist.</p>
+      </section>
 
-      <article class="card danger-zone">
-        <div class="card-label">⚠️ DANGER ZONE</div>
-        <p class="micro">Reset progress keeps your exercises &amp; schedule. Reset everything restores the app to first-run state. Both ask first.</p>
+      <section class="card danger-zone">
+        <header class="card-head"><div><p class="eyebrow">DANGER ZONE</p><h2>Reset</h2></div></header>
+        <p class="micro">Reset progress keeps your exercises &amp; schedule. Reset everything returns to first-run state. Both ask first.</p>
         <div class="row gap wrap">
           <button id="resetProgressBtn" class="btn btn-ghost">Reset progress only</button>
           <button id="resetAllBtn" class="btn btn-danger">Reset everything</button>
         </div>
-      </article>
+      </section>
     </div>
   </section>
 </main>
 
 <nav class="bottom-nav" aria-label="Main mobile">
-  <button class="tab active" data-view="dashboard">🏠<span>Home</span></button>
-  <button class="tab" data-view="exercises">💪<span>Exercises</span></button>
-  <button class="tab psycho-mini" id="psychoBottomBtn">⚡<span>PSYCHO</span></button>
-  <button class="tab" data-view="schedule">🗓️<span>Schedule</span></button>
-  <button class="tab" data-view="progress">📈<span>Progress</span></button>
+  <button class="tab" data-view="dashboard">
+    <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg><span>Home</span></button>
+  <button class="tab" data-view="exercises">
+    <svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M3.5 8.5v7M17.5 6.5v11M20.5 8.5v7M6.5 12h11"/></svg><span>Exercises</span></button>
+  <button class="tab psycho-fab" id="psychoBottomBtn">
+    <span class="fab-icon">⚡</span><span>PSYCHO</span></button>
+  <button class="tab" data-view="schedule">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg><span>Schedule</span></button>
+  <button class="tab" data-view="progress">
+    <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progress</span></button>
 </nav>
 
-<!-- ============ EXERCISE FORM MODAL ============ -->
+<!-- ============ EXERCISE FORM ============ -->
 <div class="modal-backdrop hidden" id="exerciseModal">
   <div class="modal modal-lg" role="dialog" aria-modal="true">
     <div class="modal-head"><h2 id="exerciseModalTitle">New exercise</h2><button class="mini-x" data-close="exerciseModal">×</button></div>
@@ -278,33 +335,31 @@
         <label class="fld">Exercise name *<input id="fName" required maxlength="80" placeholder="e.g. Heel Props"></label>
         <label class="fld">Emoji / icon<input id="fEmoji" maxlength="4" placeholder="🦵"></label>
         <label class="fld">Category<input id="fCategory" maxlength="40" placeholder="Knee Extension"></label>
-        <label class="fld">Image URL (optional)<input id="fImageUrl" type="url" placeholder="https://… (direct image link)"></label>
-        <label class="fld">Video URL (optional, opens in new tab)<input id="fVideoUrl" type="url" placeholder="https://…"></label>
         <label class="fld">Reminder frequency
           <select id="fReminderFreq"><option>1× daily</option><option>2× daily</option><option selected>2–3× daily</option><option>3× daily</option><option>3–5× daily</option><option>Custom (see notes)</option></select></label>
+        <label class="fld">Image URL<input id="fImageUrl" type="url" placeholder="https://… (optional)"></label>
+        <label class="fld">Video URL<input id="fVideoUrl" type="url" placeholder="https://… (optional)"></label>
         <label class="fld">Type
-          <select id="fType"><option value="timed">Timed countdown</option><option value="reps">Repetitions</option><option value="mixed">Timed + Reps (hold per rep)</option></select></label>
+          <select id="fType"><option value="timed">Timed countdown</option><option value="reps">Repetitions</option><option value="mixed">Timed + reps</option></select></label>
+        <label class="fld">Active or paused
+          <select id="fActive"><option value="1">Active</option><option value="0">Paused</option></select></label>
         <label class="fld">Sets<input id="fSets" type="number" min="1" max="20" value="3"></label>
         <label class="fld">Reps per set<input id="fReps" type="number" min="0" max="200" value="10"></label>
         <label class="fld">Hold per rep (sec)<input id="fHoldSec" type="number" min="0" max="300" value="0"></label>
-        <label class="fld">Work duration per set (sec, timed)<input id="fWorkSec" type="number" min="5" max="3600" value="60"></label>
+        <label class="fld">Work per set (sec)<input id="fWorkSec" type="number" min="5" max="3600" value="60"></label>
         <label class="fld">Rest between sets (sec)<input id="fRestSec" type="number" min="0" max="600" value="30"></label>
-        <label class="fld">Est. completion (min, 0 = auto)<input id="fEstMin" type="number" min="0" max="600" value="0"></label>
+        <label class="fld">Estimated time (min, 0 = auto)<input id="fEstMin" type="number" min="0" max="600" value="0"></label>
       </div>
-      <label class="fld">Instructions (one step per line)
+      <label class="fld">Instructions — one step per line
         <textarea id="fDesc" rows="3" placeholder="Step one…&#10;Step two…"></textarea></label>
-      <div class="form-grid">
-        <label class="fld">Your notes<textarea id="fNotes" rows="2" placeholder="Physio tweaks, tolerance…"></textarea></label>
-        <label class="fld">Status
-          <select id="fActive"><option value="1">Active</option><option value="0">Paused</option></select></label>
-      </div>
-      <div class="warn-box">Don’t force painful movement. If your physio prescribed different sets/reps, their numbers win — edit this exercise to match.</div>
+      <label class="fld">Notes<textarea id="fNotes" rows="2" placeholder="Physio tweaks, tolerance…"></textarea></label>
+      <div class="warn-box">Don’t force painful movement. If your physio prescribed different numbers, theirs win — edit this exercise to match.</div>
       <div class="row end gap"><button type="button" class="btn btn-ghost" data-close="exerciseModal">Cancel</button><button class="btn btn-primary" type="submit">Save exercise</button></div>
     </form>
   </div>
 </div>
 
-<!-- ============ PROGRAMME EDIT MODAL ============ -->
+<!-- ============ PROGRAMME EDIT ============ -->
 <div class="modal-backdrop hidden" id="programmeModal">
   <div class="modal" role="dialog" aria-modal="true">
     <div class="modal-head"><h2 id="programmeModalTitle">Edit programme</h2><button class="mini-x" data-close="programmeModal">×</button></div>
@@ -312,14 +367,14 @@
       <input type="hidden" id="pId">
       <label class="fld">Programme name<input id="pName" required maxlength="60"></label>
       <label class="fld">Description<textarea id="pDesc" rows="2"></textarea></label>
-      <div class="card-label" style="margin-top:10px">INCLUDE THESE EXERCISES</div>
+      <p class="section-label">Include exercises</p>
       <div id="programmeExerciseChecks" class="check-list"></div>
       <div class="row end gap"><button type="button" class="btn btn-ghost" data-close="programmeModal">Cancel</button><button class="btn btn-primary" type="submit">Save programme</button></div>
     </form>
   </div>
 </div>
 
-<!-- ============ CONFIRM MODAL ============ -->
+<!-- ============ CONFIRM ============ -->
 <div class="modal-backdrop hidden" id="confirmModal">
   <div class="modal modal-sm" role="alertdialog" aria-modal="true">
     <h2 id="confirmTitle">Are you sure?</h2>
@@ -331,81 +386,102 @@
   </div>
 </div>
 
-<!-- ============ WORKOUT / PSYCHO MODE OVERLAY ============ -->
+<!-- ============ WORKOUT / PSYCHO MODE ============ -->
 <div id="workoutOverlay" class="workout-overlay hidden" aria-live="polite">
-  <div class="wo-top">
+  <header class="wo-top">
     <div class="wo-brand">⚡ <span id="woModeLabel">PSYCHO MODE</span></div>
-    <div class="wo-session-progress"><div id="woSessionBar"><div id="woSessionBarFill"></div></div><span id="woSessionCount"></span></div>
-    <div class="row gap">
-      <label class="lock-toggle" title="Session Lock: asks before you bail. Emergency exit always works."><input type="checkbox" id="sessionLockToggle" checked> 🔒 Session Lock</label>
-      <button id="woEmergencyExit" class="btn btn-danger-ghost">🚨 Emergency exit</button>
-      <button id="woCloseBtn" class="btn btn-ghost">End session</button>
+    <div class="wo-progress">
+      <div class="wo-bar"><div id="woSessionBarFill"></div></div>
+      <span id="woSessionCount">—</span>
     </div>
-  </div>
+    <div class="wo-top-actions">
+      <label class="lock-pill" title="Session Lock asks before you bail. Emergency exit always works.">
+        <input type="checkbox" id="sessionLockToggle" checked>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span class="lock-label"><span class="lock-long">Session </span>Lock</span></label>
+      <button id="woEmergencyExit" class="icon-btn wo-danger" title="Emergency exit" aria-label="Emergency exit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.6 20h18.8L12 3Z"/><path d="M12 9.5v4.5M12 17.4v.1"/></svg>
+      </button>
+      <button id="woCloseBtn" class="icon-btn" title="End session" aria-label="End session">✕</button>
+    </div>
+  </header>
 
   <div class="wo-body">
-    <div class="wo-main">
-      <div class="wo-category" id="woCategory"></div>
-      <h1 id="woTitle">Exercise</h1>
-      <ul id="woInstructions" class="wo-instructions"></ul>
-      <div id="woVideoWrap"></div>
+    <section class="wo-main">
+      <div class="wo-head">
+        <p class="eyebrow accent" id="woCategory"></p>
+        <h1 id="woTitle">Exercise</h1>
+        <div id="woSetPills" class="set-pills"></div>
+      </div>
 
-      <div class="wo-timer-ring">
-        <svg viewBox="0 0 200 200"><circle class="ring-bg" cx="100" cy="100" r="88"></circle><circle id="woRing" class="ring-fg" cx="100" cy="100" r="88"></circle></svg>
-        <div class="wo-timer-centre">
-          <div id="woTimerText" class="wo-timer-text">00:00</div>
-          <div id="woPhaseLabel" class="wo-phase">READY</div>
-          <div id="woSetLabel" class="wo-set">Set 1 of 3</div>
+      <div class="wo-timer-wrap">
+        <div class="wo-timer-ring">
+          <svg viewBox="0 0 200 200"><circle class="ring-bg" cx="100" cy="100" r="88"></circle><circle id="woRing" class="ring-fg" cx="100" cy="100" r="88"></circle></svg>
+          <div class="wo-timer-centre">
+            <div id="woPhaseLabel" class="wo-phase">READY</div>
+            <div id="woTimerText" class="wo-timer-text">00:00</div>
+            <div id="woSetLabel" class="wo-set">Set 1 of 3</div>
+          </div>
+        </div>
+        <div id="woReps" class="wo-reps hidden">
+          <button id="repMinus" class="rep-btn" aria-label="Decrease reps">−</button>
+          <div class="rep-count"><div id="repCountText">0</div><small>REPS DONE</small></div>
+          <button id="repPlus" class="rep-btn" aria-label="Increase reps">+</button>
         </div>
       </div>
 
-      <div id="woReps" class="wo-reps hidden">
-        <button id="repMinus" class="rep-btn" aria-label="Decrease reps">−</button>
-        <div class="rep-count"><div id="repCountText">0</div><small>REPS DONE</small></div>
-        <button id="repPlus" class="rep-btn" aria-label="Increase reps">+</button>
-      </div>
-      <div id="woElapsed" class="micro"></div>
-      <div id="woSetPills" class="set-pills"></div>
+      <details class="wo-howto">
+        <summary>How to do it</summary>
+        <ul id="woInstructions"></ul>
+        <div id="woVideoWrap"></div>
+      </details>
 
-      <div class="wo-controls" id="woControls">
-        <button id="woReset" class="btn btn-ghost">↺ Reset</button>
-        <button id="woMainBtn" class="btn btn-huge wo-start">▶ START</button>
+      <p id="woElapsed" class="wo-elapsed"></p>
+      <p id="woStatus" class="wo-status">Form first. Pain-free range only. Stop for sharp pain — that’s always allowed.</p>
+      <p id="woMotivation" class="wo-motivation">“Motivation is a rumour. Systems rehab knees.”</p>
+
+      <div class="wo-controls">
+        <button id="woReset" class="btn btn-ghost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg>Reset</button>
+        <button id="woMainBtn" class="btn btn-primary wo-start">▶ START</button>
         <button id="woCompleteSetBtn" class="btn btn-primary hidden">✓ Complete set</button>
       </div>
-      <div class="wo-motivation" id="woMotivation">“Motivation is a rumour. Systems rehab knees.”</div>
-    </div>
+      <button id="woSkipBtn" class="link-btn wo-skip">Skip this exercise →</button>
+    </section>
 
     <aside class="wo-side">
-      <article class="card"><div class="card-label">UP NEXT</div><div id="woNextList"></div></article>
-      <article class="card"><div class="card-label">THIS SESSION</div><div id="woSessionStats">—</div>
-        <button id="woSkipBtn" class="btn btn-ghost" style="margin-top:10px">Skip this exercise</button>
-      </article>
-      <p class="micro">Session Lock makes leaving a conscious choice — it never traps you or blocks emergency controls / your phone. Pain? Stop. That’s always allowed.</p>
+      <section class="card">
+        <p class="section-label">Up next</p>
+        <div id="woNextList"></div>
+      </section>
+      <section class="card">
+        <p class="section-label">This session</p>
+        <div id="woSessionStats" class="wo-session-stats">—</div>
+      </section>
+      <p class="micro">Session Lock makes leaving a conscious choice — it never blocks emergency controls or your phone. Pain? Stop. That’s always allowed.</p>
     </aside>
   </div>
 
   <div id="woFinishPanel" class="wo-finish hidden">
-    <div class="modal">
+    <div class="modal wo-finish-card">
       <div class="empty-emoji" id="woFinishEmoji">🎉</div>
       <h2 id="woFinishTitle">Set complete!</h2>
       <p id="woFinishText" class="muted"></p>
       <div id="woAskBlock">
         <p><b>Did you complete it as prescribed — controlled and pain-free?</b></p>
-        <div class="stack gap">
-          <button id="woYesBtn" class="btn btn-primary btn-huge">✓ Yes — completed (+40 XP)</button>
-          <button id="woPartialBtn" class="btn btn-ghost">◐ Partially — log the sets I did (+15 XP)</button>
+        <div class="finish-actions">
+          <button id="woYesBtn" class="btn btn-primary btn-lg">✓ Yes, completed <small>+40 XP</small></button>
+          <button id="woPartialBtn" class="btn btn-ghost">◐ Partially — log the sets I did <small>+15 XP</small></button>
           <button id="woStopPainBtn" class="btn btn-danger-ghost">🛑 Stopped due to pain — log &amp; end</button>
         </div>
         <p class="micro">No XP for grinding through pain. Stopping is a correct answer.</p>
       </div>
-      <button id="woFinishContinue" class="btn btn-primary btn-huge hidden">Continue →</button>
+      <button id="woFinishContinue" class="btn btn-primary btn-lg hidden">Continue →</button>
     </div>
   </div>
 </div>
 
 <div id="toastWrap" aria-live="polite"></div>
 <canvas id="confettiCanvas"></canvas>
-<div id="overdueBanner" class="overdue-banner hidden"></div>
 
 <script src="app.js"></script>
 </body>

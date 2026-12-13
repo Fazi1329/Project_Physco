@@ -46,6 +46,7 @@ function seedState() {
       { id: 'slot_evening', label: 'Evening', time: '19:00', enabled: true, exerciseIds: morningIds.concat(['ex_ice']) },
     ],
     settings: { theme: 'dark', sound: true, vibration: true, reminderIntervalMin: 30, snoozeMin: 15, autoNext: true },
+    ui: { alertDismissUntil: 0 },
     tasks: {}, dayTasks: {}, log: [], sessions: [], xp: 0, achievements: {}, health: [], dayNotes: {}, bestStreak: 0,
   };
 }
@@ -60,6 +61,7 @@ function loadState() {
     if (!parsed || !Array.isArray(parsed.exercises)) throw new Error('bad shape');
     state = Object.assign(seedState(), parsed);
     state.settings = Object.assign(seedState().settings, parsed.settings || {});
+    state.ui = Object.assign({ alertDismissUntil: 0 }, parsed.ui || {});
   } catch (e) { console.error('Load failed, reseeding', e); state = seedState(); }
 }
 function saveState() { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) { toast('⚠️ Could not save — browser storage may be full/blocked.', 'bad'); } }
@@ -179,7 +181,8 @@ function awardXP(n) { state.xp += n; }
 /* ---------- Toasts, confetti, sound, vibration ---------- */
 function toast(msg, kind = '') {
   const wrap = $('toastWrap');
-  while (wrap.children.length >= 3) wrap.firstChild.remove(); // never a toast wall
+  if (wrap.lastElementChild && wrap.lastElementChild.textContent === msg) return; // no duplicate stack
+  wrap.replaceChildren(); // one message at a time — never a toast wall
   const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg;
   wrap.appendChild(t);
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .4s'; setTimeout(() => t.remove(), 420); }, 4600);
@@ -290,6 +293,7 @@ function checkReminders() {
       escalated.push({ ex, lvl, text: ESCALATION[lvl - 1].msg(ex) });
     }
   }
+  renderAlertHost();
   // ONE aggregated alert per check — never a wall of toasts/notifications.
   if (escalated.length) {
     const maxLvl = Math.max(...escalated.map(e => e.lvl));
@@ -297,17 +301,41 @@ function checkReminders() {
     const summary = escalated.length === 1 ? first.text
       : `⏰ ${escalated.length} exercises need you (${first.ex.name} +${escalated.length - 1} more) — still pending. Worst: “${ESCALATION[maxLvl - 1].tag}”. Open the Dashboard and knock them out.`;
     sendNotification('PROJECT PSYCHO — ' + (escalated.length === 1 ? ESCALATION[first.lvl - 1].tag : `${escalated.length} reminders`), summary, 'psycho-escalation-' + Date.now());
-    if (!document.hidden) toast(summary, maxLvl >= 3 ? 'bad' : '');
-    beep(maxLvl >= 4 ? 660 : 880, .2); vibrateNow(maxLvl >= 3 ? [200, 80, 200] : 120);
+    if (booted && !document.hidden) toast(summary, maxLvl >= 3 ? 'bad' : '');
+    if (booted) { beep(maxLvl >= 4 ? 660 : 880, .2); vibrateNow(maxLvl >= 3 ? [200, 80, 200] : 120); }
     saveState();
   }
-  const banner = $('overdueBanner');
-  const count = tasks.filter(isOverdue).length;
-  if (count > 0 && $('workoutOverlay').classList.contains('hidden')) {
-    banner.textContent = `⏰ ${count} exercise${count > 1 ? 's' : ''} overdue — your knee noticed. Tap to face the list.`;
-    banner.classList.remove('hidden');
-  } else banner.classList.add('hidden');
   return anyOverdue;
+}
+
+/* Inline overdue alert card (never a floating overlay) */
+function renderAlertHost() {
+  const host = $('alertHost'); if (!host) return;
+  const tasks = tasksForDate(todayKey());
+  const overdue = tasks.filter(isOverdue);
+  if (!overdue.length || (state.ui.alertDismissUntil || 0) > Date.now()) { host.innerHTML = ''; return; }
+  const first = exById(overdue[0].exerciseId);
+  host.innerHTML = `
+    <div class="alert-card">
+      <div class="alert-icon">⏰</div>
+      <div class="alert-body">
+        <b>${overdue.length} exercise${overdue.length > 1 ? 's' : ''} overdue</b>
+        <span>${first ? esc(first.name) : 'Rehab'} and ${overdue.length - 1} more still pending — escalation is live. Snooze is not done.</span>
+      </div>
+      <div class="alert-actions">
+        <button class="btn btn-ghost btn-sm" data-alert-snooze>💤 Snooze all ${state.settings.snoozeMin}m</button>
+        <button class="btn btn-primary btn-sm" data-alert-review>Review plan</button>
+        <button class="mini-x" data-alert-dismiss aria-label="Dismiss">×</button>
+      </div>
+    </div>`;
+  host.querySelector('[data-alert-dismiss]').onclick = () => { state.ui.alertDismissUntil = Date.now() + 10 * 60000; saveState(); renderAlertHost(); };
+  host.querySelector('[data-alert-review]').onclick = () => document.querySelector('.mission').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  host.querySelector('[data-alert-snooze]').onclick = () => {
+    const until = Date.now() + state.settings.snoozeMin * 60000;
+    overdue.forEach(t => { state.tasks[t.key] = Object.assign({}, state.tasks[t.key] || {}, { status: 'pending', snoozeUntil: until }); });
+    saveState(); renderAlertHost(); renderDashboard();
+    toast(`💤 ${overdue.length} exercise(s) snoozed until ${new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Still pending.`, '');
+  };
 }
 
 /* ---------- Excuses ---------- */
@@ -345,14 +373,24 @@ function nextTaskInfo() {
 }
 function renderCountdown() {
   const el = $('liveCountdown'), label = $('nextExerciseLabel');
+  el.classList.remove('overdue', 'done');
   const info = nextTaskInfo(); const s = dayStats(todayKey());
-  if (s.total > 0 && s.pending === 0) { el.textContent = '🎉 DONE'; label.textContent = 'Everything scheduled today is complete. Knee: impressed.'; $('statNextTime').textContent = '—'; return; }
-  if (!info.task) { el.textContent = '—'; label.textContent = 'No upcoming exercise scheduled. Add a slot in Schedule.'; $('statNextTime').textContent = '—'; return; }
+  if (s.total > 0 && s.pending === 0) {
+    el.textContent = 'DONE'; el.classList.add('done');
+    label.textContent = 'Everything scheduled today is complete. Knee: impressed.';
+    $('statNextTime').textContent = '—'; return;
+  }
+  if (!info.task) {
+    el.textContent = '—';
+    label.textContent = 'No upcoming exercise scheduled. Add a slot in Schedule.';
+    $('statNextTime').textContent = '—'; return;
+  }
   const ex = exById(info.task.exerciseId);
   $('statNextTime').textContent = info.task.time;
-  if (info.kind === 'overdue') { el.textContent = 'OVERDUE'; el.style.color = 'var(--red)'; label.textContent = `${ex ? ex.name : ''} was due at ${info.task.time} (${info.task.slotLabel}) and is still pending.`; }
-  else {
-    el.style.color = '';
+  if (info.kind === 'overdue') {
+    el.textContent = 'OVERDUE'; el.classList.add('overdue');
+    label.textContent = `${ex ? ex.name : ''} was due at ${info.task.time} (${info.task.slotLabel}) and is still pending.`;
+  } else {
     const now = new Date(); let diff = (minutesOf(info.task.time) - (now.getHours() * 60 + now.getMinutes())) * 60 - now.getSeconds();
     if (diff < 0) diff = 0;
     el.textContent = fmtClock(diff);
@@ -374,18 +412,27 @@ function renderDashboard() {
   const lv = levelInfo();
   $('statXP').textContent = state.xp; $('statLevel').textContent = lv.level;
   $('xpBarFill').style.width = lv.pctSeg + '%';
-  $('xpLabel').textContent = `${lv.into} / ${lv.need} XP to Level ${lv.level + 1} · rewards consistency & safe completion only`;
-  $('todayDateLabel').textContent = '· ' + new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  renderCountdown(); renderExcuse();
-  // Upcoming reminders (today remaining + tomorrow preview)
+  $('xpLabel').textContent = `${lv.into} / ${lv.need} XP`;
+  $('todayDateLabel').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  // status chip
+  const odCount = s.tasks.filter(isOverdue).length;
+  const chip = $('statusChip'); chip.classList.remove('warn', 'bad');
+  const chipText = chip.querySelector('span:last-child');
+  if (!s.total) { chip.classList.add('warn'); chipText.textContent = 'Nothing scheduled'; }
+  else if (odCount) { chip.classList.add('bad'); chipText.textContent = `${odCount} overdue`; }
+  else if (s.pct === 100) { chipText.textContent = 'Perfect day'; }
+  else { chipText.textContent = 'On track'; }
+  renderCountdown(); renderExcuse(); renderAlertHost();
+  // Upcoming reminders
   const upcoming = s.tasks.filter(t => taskState(t).status === 'pending').sort((a, b) => a.time.localeCompare(b.time)).slice(0, 6);
   $('upcomingList').innerHTML = upcoming.length ? upcoming.map(t => {
     const ex = exById(t.exerciseId); const od = isOverdue(t); const st = taskState(t);
     const snoozed = st.snoozeUntil && Date.now() < st.snoozeUntil;
-    return `<li><span>${esc(ex ? ex.emoji : '•')} <b>${esc(ex ? ex.name : '?')}</b> <small class="muted">${esc(t.slotLabel)} · ${t.time}${snoozed ? ' · snoozed till ' + new Date(st.snoozeUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</small></span><span class="badge ${od ? '' : 'wait'}">${od ? 'OVERDUE' : 'UPCOMING'}</span></li>`;
+    return `<li><span>${esc(ex ? ex.emoji : '•')} <b>${esc(ex ? ex.name : '?')}</b><br><small class="muted">${esc(t.slotLabel)} · ${t.time}${snoozed ? ' · snoozed till ' + new Date(st.snoozeUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</small></span><span class="badge ${od ? '' : 'wait'}">${od ? 'DUE' : 'NEXT'}</span></li>`;
   }).join('') : '<li><span class="muted">No pending reminders today. Suspiciously peaceful.</span></li>';
   // Mission / tasks grouped by slot
   $('missionSummary').textContent = s.total ? `${s.done}/${s.total} · ${s.pct}%` : 'unscheduled';
+  $('missionBar').style.width = s.pct + '%';
   const noTasks = $('noTasks'); const wrap = $('taskGroups');
   if (!s.total) { noTasks.classList.remove('hidden'); wrap.innerHTML = ''; }
   else {
@@ -394,18 +441,18 @@ function renderDashboard() {
     for (const t of s.tasks) { if (!groups.find(g => g.slotId === t.slotId)) groups.push({ slotId: t.slotId, label: t.slotLabel, time: t.time, items: [] }); groups.find(g => g.slotId === t.slotId).items.push(t); }
     wrap.innerHTML = groups.map(g => `
       <div class="task-group">
-        <h3><span>${esc(g.label.toUpperCase())} · ${g.time}</span><span>${g.items.filter(t => taskState(t).status === 'done').length}/${g.items.length} done</span></h3>
-        ${g.items.map(t => taskRowHTML(t)).join('')}
+        <div class="slot-heading"><span class="slot-time-badge">${g.time}</span><h3>${esc(g.label)}</h3><span class="slot-progress">${g.items.filter(t => taskState(t).status === 'done').length}/${g.items.length} done</span></div>
+        <div class="task-list">${g.items.map(t => taskRowHTML(t)).join('')}</div>
       </div>`).join('');
   }
   // Achievements & challenges
   $('achievementGrid').innerHTML = ACHIEVEMENTS.map(a => {
     const un = state.achievements[a.id];
-    return `<div class="ach ${un ? 'unlocked' : ''}"><b>${a.icon} ${a.name}</b><small>${esc(a.desc)}</small>${un ? `<br><small style="color:var(--green)">Unlocked ${new Date(un).toLocaleDateString()}</small>` : ''}</div>`;
+    return `<div class="ach ${un ? 'unlocked' : ''}"><b>${a.icon} ${a.name}</b><small>${esc(a.desc)}</small>${un ? `<div class="ach-meta">Unlocked ${new Date(un).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</div>` : ''}</div>`;
   }).join('');
   $('challengeList').innerHTML = challenges().map(c => {
     const p = clamp(Math.round((c.cur / c.max) * 100), 0, 100);
-    return `<div class="challenge"><div class="row" style="justify-content:space-between"><b style="font-size:.92rem">${esc(c.label)}</b><span class="pill">${Math.min(c.cur, c.max)}/${c.max}${c.cur >= c.max ? ' ✅' : ''}</span></div><div class="challenge-bar"><div style="width:${p}%"></div></div></div>`;
+    return `<div class="challenge"><div class="challenge-top"><b>${esc(c.label)}</b><span>${Math.min(c.cur, c.max)}/${c.max}${c.cur >= c.max ? ' ✓' : ''}</span></div><div class="challenge-bar"><div style="width:${p}%"></div></div></div>`;
   }).join('');
   bindTaskButtons();
 }
@@ -413,27 +460,31 @@ function taskRowHTML(t) {
   const ex = exById(t.exerciseId); if (!ex) return '';
   const st = taskState(t); const od = isOverdue(t);
   const snoozed = st.snoozeUntil && Date.now() < st.snoozeUntil;
-  let badge = '', actions = '';
+  let badge = '', primary = '', moreItems = '';
   if (st.status === 'done') {
-    badge = '<span class="badge ok">DONE ✓</span>';
-    actions = `<button class="tbtn" data-task-redo="${esc(t.key)}">Redo</button><button class="tbtn" data-task-undo="${esc(t.key)}">Undo</button>`;
+    badge = '<span class="badge ok">DONE</span>';
+    moreItems = `<button class="menu-item" data-task-redo="${esc(t.key)}">Redo exercise</button><button class="menu-item" data-task-undo="${esc(t.key)}">Undo completion</button>`;
   } else if (st.status === 'skipped') {
     badge = '<span class="badge wait">SKIPPED</span>';
-    actions = `<button class="tbtn" data-task-undo="${esc(t.key)}">Undo skip</button>`;
+    moreItems = `<button class="menu-item" data-task-undo="${esc(t.key)}">Undo skip</button>`;
   } else {
-    badge = od ? '<span class="badge">OVERDUE</span>' : (snoozed ? '<span class="badge wait">SNOOZED</span>' : '<span class="badge wait">PENDING</span>');
-    actions = `
-      <button class="tbtn go" data-task-start="${esc(t.key)}">▶ Start</button>
-      <button class="tbtn doneb" data-task-done="${esc(t.key)}">✓ Done</button>
-      <button class="tbtn" data-task-snooze="${esc(t.key)}" title="Snooze — exercise stays pending">💤 Snooze ${state.settings.snoozeMin}m</button>
-      <button class="tbtn" data-task-resched="${esc(t.key)}" title="Push back 1 hour — still pending">↷ +1h</button>
-      <button class="tbtn" data-task-skip="${esc(t.key)}">Skip</button>`;
+    badge = od ? '<span class="badge">OVERDUE</span>' : (snoozed ? '<span class="badge wait">SNOOZED</span>' : '');
+    primary = `<button class="tbtn go" data-task-start="${esc(t.key)}"><svg class="play-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5Z"/></svg><span class="bt-label">Start</span></button>
+      <button class="tbtn doneb icon-only" data-task-done="${esc(t.key)}" title="Mark done (as prescribed)" aria-label="Mark done">✓</button>`;
+    moreItems = `<button class="menu-item" data-task-snooze="${esc(t.key)}">💤 Snooze ${state.settings.snoozeMin} min</button>
+      <button class="menu-item" data-task-resched="${esc(t.key)}">↷ Push back 1 hour</button>
+      <button class="menu-item danger" data-task-skip="${esc(t.key)}">Skip today</button>`;
   }
+  const menu = moreItems ? `<details class="more"><summary aria-label="More actions">⋯</summary><div class="menu">${moreItems}</div></details>` : '';
   const setInfo = st.setsDone ? ` · ${st.setsDone} set${st.setsDone > 1 ? 's' : ''} logged` : '';
+  const doneAt = st.status === 'done' && st.doneAt ? ` · ${new Date(st.doneAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
   return `<div class="task-row ${st.status} ${od ? 'overdue' : ''}">
     <div class="task-emoji">${esc(ex.emoji || '🦵')}</div>
-    <div class="task-meta"><b>${esc(ex.name)} ${badge}</b><small>${esc(prescriptionLine(ex))} · ${esc(ex.reminderFreq || '')}${setInfo}${st.status === 'done' && st.doneAt ? ' · ' + new Date(st.doneAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</small></div>
-    <div class="task-actions">${actions}</div>
+    <div class="task-meta">
+      <div class="task-title"><b>${esc(ex.name)}</b> ${badge}</div>
+      <div class="task-sub">${esc(prescriptionLine(ex))} · ${esc(ex.reminderFreq || '')}${setInfo}${doneAt}</div>
+    </div>
+    <div class="task-actions">${primary}${menu}</div>
   </div>`;
 }
 function markTask(taskKeyStr, status, opts = {}) {
@@ -525,25 +576,30 @@ function renderExercises() {
   $('exerciseGrid').innerHTML = list.map(ex => {
     const inProg = prog && prog.exerciseIds.includes(ex.id);
     const est = estMinutes(ex);
-    return `<article class="ex-card ${ex.active ? '' : 'paused'}" draggable="true" data-excard="${esc(ex.id)}">
-      <div class="ex-preview">${ex.imageUrl ? `<img src="${esc(ex.imageUrl)}" alt="${esc(ex.name)}" onerror="this.remove()">` : esc(ex.emoji || '🦵')}</div>
-      <div class="ex-cat">${esc(ex.category || 'General')}</div>
-      <h3>${esc(ex.name)}</h3>
-      <div class="micro"><b style="color:var(--text)">${esc(prescriptionLine(ex))}</b><br>⏱ ~${est} min total · 🔔 ${esc(ex.reminderFreq || '—')} · ${ex.active ? '<span style="color:var(--green)">Active</span>' : '<span style="color:var(--amber)">Paused</span>'}</div>
-      <ul class="wo-instructions" style="margin:10px 0 0;padding-left:18px">${(ex.desc || []).slice(0, 3).map(d => `<li>${esc(d)}</li>`).join('')}</ul>
-      ${ex.notes ? `<p class="micro" style="margin-top:8px">📝 ${esc(ex.notes)}</p>` : ''}
-      ${ex.videoUrl ? `<p class="micro"><a href="${esc(ex.videoUrl)}" target="_blank" rel="noopener" style="color:var(--cyan)">▶ Watch reference video</a></p>` : ''}
-      <div class="ex-meta">
-        <span class="pill">${ex.type === 'timed' ? '⏱ Timed' : ex.type === 'mixed' ? '⏱+🔢 Mixed' : '🔢 Reps'}</span>
-        <span class="pill">${ex.sets} sets</span>
-        ${inProg ? '<span class="pill" style="border-color:rgba(46,229,157,.5);color:var(--green)">In active programme</span>' : ''}
+    return `<article class="ex-card ${ex.active ? '' : 'paused'}" draggable="true" data-excard="${esc(ex.id)}" title="Drag to reorder">
+      <div class="ex-preview">${ex.imageUrl ? `<img src="${esc(ex.imageUrl)}" alt="${esc(ex.name)}" onerror="this.remove()">` : esc(ex.emoji || '🦵')}
+        <span class="ex-status ${ex.active ? '' : 'paused'}">${ex.active ? 'Active' : 'Paused'}</span>
       </div>
-      <div class="ex-actions">
-        <button class="tbtn go" data-ex-start="${esc(ex.id)}" ${ex.active ? '' : 'disabled title="Paused — resume to start"'}>▶ Timer</button>
-        <button class="tbtn" data-ex-edit="${esc(ex.id)}">✏️ Edit</button>
-        <button class="tbtn" data-ex-dup="${esc(ex.id)}">⧉ Duplicate</button>
-        <button class="tbtn" data-ex-toggle="${esc(ex.id)}">${ex.active ? '⏸ Pause' : '▶ Resume'}</button>
-        <button class="tbtn" data-ex-del="${esc(ex.id)}" style="color:var(--red)">🗑 Delete</button>
+      <div class="ex-content">
+        <p class="ex-cat">${esc(ex.category || 'General')}</p>
+        <h3>${esc(ex.name)}</h3>
+        <div class="ex-chips">
+          <span>${esc(prescriptionLine(ex))}</span>
+          <span>~${est} min</span>
+          <span>🔔 ${esc(ex.reminderFreq || '—')}</span>
+          ${inProg ? '<span>In programme</span>' : ''}
+        </div>
+        <p class="ex-desc">${(ex.desc || []).length ? esc(ex.desc[0]) : 'No instructions saved yet — edit to add your physio’s steps.'}</p>
+        <div class="ex-actions">
+          <button class="tbtn go" data-ex-start="${esc(ex.id)}" ${ex.active ? '' : 'disabled title="Paused — resume to start"'}>▶ Timer</button>
+          <button class="tbtn icon-only" data-ex-edit="${esc(ex.id)}" title="Edit exercise" aria-label="Edit exercise"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="m14.5 6.5 3 3"/></svg></button>
+          <details class="more"><summary aria-label="More actions">⋯</summary><div class="menu">
+            <button class="menu-item" data-ex-dup="${esc(ex.id)}">Duplicate</button>
+            <button class="menu-item" data-ex-toggle="${esc(ex.id)}">${ex.active ? 'Pause exercise' : 'Resume exercise'}</button>
+            ${ex.videoUrl ? `<a class="menu-item" href="${esc(ex.videoUrl)}" target="_blank" rel="noopener">Watch video</a>` : ''}
+            <button class="menu-item danger" data-ex-del="${esc(ex.id)}">Delete exercise</button>
+          </div></details>
+        </div>
       </div>
     </article>`;
   }).join('');
@@ -640,34 +696,58 @@ function submitExerciseForm(e) {
 }
 
 /* ---------- Schedule ---------- */
+function slotEmoji(label) {
+  const l = (label || '').toLowerCase();
+  if (l.includes('morning') || l.includes('am')) return '🌅';
+  if (l.includes('afternoon') || l.includes('noon')) return '☀️';
+  if (l.includes('evening') || l.includes('night') || l.includes('pm')) return '🌆';
+  return '⏱️';
+}
 function renderSchedule() {
   $('slotList').innerHTML = state.schedule.map(slot => `
     <article class="card slot-card" data-slot="${esc(slot.id)}">
       <div class="slot-head">
-        <input type="text" class="slot-label" value="${esc(slot.label)}" maxlength="30" aria-label="Slot label" style="width:170px">
-        <input type="time" class="slot-time" value="${esc(slot.time)}" aria-label="Slot time">
-        <label class="lock-toggle"><input type="checkbox" class="slot-enabled" ${slot.enabled ? 'checked' : ''}> Enabled</label>
-        <span class="pill">${slot.exerciseIds.length} exercise(s)</span>
-        <span style="flex:1"></span>
-        <button class="btn btn-danger-ghost slot-delete">Delete slot</button>
+        <label class="slot-title-head">
+          <span class="slot-emoji" aria-hidden="true">${slotEmoji(slot.label)}</span>
+          <span class="slot-name-time">
+            <input type="text" class="slot-label" value="${esc(slot.label)}" maxlength="30" aria-label="Slot label">
+            <input type="time" class="slot-time" value="${esc(slot.time)}" aria-label="Slot time">
+          </span>
+        </label>
+        <div class="slot-controls">
+          <span class="slot-count">${slot.exerciseIds.length} exercise${slot.exerciseIds.length === 1 ? '' : 's'}</span>
+          <label class="switch" title="Enable / disable this slot"><input type="checkbox" class="slot-enabled" ${slot.enabled ? 'checked' : ''} aria-label="Slot enabled"><i></i></label>
+          <details class="more"><summary aria-label="Slot actions">⋯</summary><div class="menu"><button class="menu-item danger slot-delete">Delete slot</button></div></details>
+        </div>
       </div>
-      <div class="slot-checks">
-        ${state.exercises.map(ex => `<label class="check-item"><input type="checkbox" class="slot-ex" value="${esc(ex.id)}" ${slot.exerciseIds.includes(ex.id) ? 'checked' : ''}> ${esc(ex.emoji || '🦵')} ${esc(ex.name)} ${ex.active ? '' : '<small class="muted">(paused)</small>'}</label>`).join('')}
+      <div class="exercise-picker">
+        ${state.exercises.map(ex => `
+          <label class="pick ${slot.exerciseIds.includes(ex.id) ? 'checked' : ''}">
+            <input type="checkbox" class="slot-ex" value="${esc(ex.id)}" ${slot.exerciseIds.includes(ex.id) ? 'checked' : ''}>
+            <span class="box" aria-hidden="true"></span>
+            <span class="pick-name">${esc(ex.emoji || '🦵')} ${esc(ex.name)}</span>
+            ${ex.active ? '' : '<small>paused</small>'}
+          </label>`).join('')}
       </div>
-      <p class="micro" style="margin-top:10px">Reminders for this slot escalate per Settings intervals until each exercise is done, consciously skipped, or rescheduled.</p>
     </article>`).join('') || '<div class="empty card"><h3>No time slots yet.</h3><p>Add Morning / Afternoon / Evening — your knee is punctual, be like your knee.</p></div>';
   $$('[data-slot]').forEach(card => {
     const slot = state.schedule.find(s => s.id === card.dataset.slot); if (!slot) return;
-    card.querySelector('.slot-label').addEventListener('change', ev => { slot.label = ev.target.value.trim() || 'Slot'; refreshTodaySnapshot(); saveState(); renderAll(); });
+    card.querySelector('.slot-label').addEventListener('change', ev => {
+      slot.label = ev.target.value.trim() || 'Slot';
+      card.querySelector('.slot-emoji').textContent = slotEmoji(slot.label);
+      refreshTodaySnapshot(); saveState(); renderAll();
+    });
     card.querySelector('.slot-time').addEventListener('change', ev => { slot.time = ev.target.value || '08:00'; refreshTodaySnapshot(); saveState(); renderAll(); });
-    card.querySelector('.slot-enabled').addEventListener('change', ev => { slot.enabled = ev.target.checked; refreshTodaySnapshot(); saveState(); renderAll(); });
+    card.querySelector('.slot-enabled').addEventListener('change', ev => { slot.enabled = ev.target.checked; refreshTodaySnapshot(); saveState(); renderDashboard(); });
     card.querySelector('.slot-delete').onclick = async () => {
       if (!(await confirmAction('Delete time slot?', `Delete “${slot.label}” (${slot.time})? Its exercises move to no slot — today’s snapshot will regenerate without it.`, 'Delete slot'))) return;
       state.schedule = state.schedule.filter(s => s.id !== slot.id); refreshTodaySnapshot(); saveState(); renderAll(); toast('Slot deleted.', '');
     };
     card.querySelectorAll('.slot-ex').forEach(cb => cb.addEventListener('change', () => {
+      cb.closest('.pick').classList.toggle('checked', cb.checked);
       slot.exerciseIds = Array.from(card.querySelectorAll('.slot-ex:checked')).map(x => x.value);
-      refreshTodaySnapshot(); saveState(); renderDashboard(); renderProgress();
+      card.querySelector('.slot-count').textContent = `${slot.exerciseIds.length} exercise${slot.exerciseIds.length === 1 ? '' : 's'}`;
+      refreshTodaySnapshot(); saveState(); renderDashboard();
     }));
   });
 }
@@ -705,14 +785,14 @@ function renderProgress() {
     : `This week (scheduled days): ${thisWeekAvg}% · Previous week: ${prevAvg}% → ${thisWeekAvg >= prevAvg ? '📈 trending up — keep the system fed.' : '📉 trending down — shrink the session, don’t skip it.'}`;
   // month calendar
   const now = new Date(); const y = now.getFullYear(), m = now.getMonth();
-  $('monthLabel').textContent = '🗓 ' + now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase();
+  $('monthLabel').textContent = now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
   const firstDow = (new Date(y, m, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(y, m + 1, 0).getDate();
-  let cells = '';
+  let cells = ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<span class="dow">${d}</span>`).join('');
   for (let i = 0; i < firstDow; i++) cells += '<div class="mcell empty-cell"></div>';
   for (let d = 1; d <= daysInMonth; d++) {
     const k = `${y}-${pad2(m + 1)}-${pad2(d)}`; const s = dayStats(k);
-    let cls = 'miss', sub = 'no plan';
+    let cls = 'miss', sub = '';
     if (s.total > 0) { cls = s.pct === 100 ? 'full' : s.pct >= 50 ? 'half' : s.pct > 0 ? 'some' : 'none'; sub = s.pct + '%'; }
     cells += `<div class="mcell ${cls} ${k === todayKey() ? 'today' : ''}" title="${k}: ${s.total ? s.done + '/' + s.total + ' done (' + s.pct + '%)' : 'nothing scheduled'}">${d}<small>${sub}</small></div>`;
   }
@@ -734,7 +814,7 @@ function renderProgress() {
   // today note (don't clobber while focused)
   if (document.activeElement !== $('dayNote')) $('dayNote').value = state.dayNotes[todayKey()] || '';
   // history
-  $('historyList').innerHTML = [...state.log].reverse().slice(0, 12).map(l => `<li><span>${esc(l.name)}<br><small class="muted">${esc(l.date)} ${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${esc(l.via || '')} · ${l.setsDone} set(s)</small></span><span class="badge ${l.status === 'done' ? 'ok' : 'wait'}">${l.status.toUpperCase()}${l.xp ? ' · +' + l.xp + ' XP' : ''}</span></li>`).join('') || '<li><span class="muted">No history yet. First session awaits its destiny.</span></li>';
+  $('historyList').innerHTML = [...state.log].reverse().slice(0, 12).map(l => `<li><span style="display:flex;gap:9px;align-items:flex-start"><span class="dot"></span><span>${esc(l.name)}<br><small class="muted">${esc(l.date)} ${new Date(l.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${esc(l.via || '')} · ${l.setsDone} set(s)</small></span></span><span class="badge ${l.status === 'done' ? 'ok' : 'wait'}">${l.status.toUpperCase()}${l.xp ? ' · +' + l.xp + ' XP' : ''}</span></li>`).join('') || '<li><span class="muted">No history yet. First session awaits its destiny.</span></li>';
 }
 
 /* ---------- Workout engine (single + Psycho Mode) ---------- */
@@ -786,7 +866,6 @@ function openWorkout(queue, mode) {
   if (!queue.length) { toast('No exercises in this run. Add some in Exercises / Schedule first.', 'bad'); return; }
   Object.assign(W, { open: true, queue, idx: 0, mode, sessionDone: 0, sessionPartial: 0, sessionRecorded: false, sessionStartedAt: Date.now(), finishState: null });
   $('workoutOverlay').classList.remove('hidden');
-  $('overdueBanner').classList.add('hidden');
   document.body.style.overflow = 'hidden';
   loadQueueItem(0);
   window.scrollTo(0, 0);
@@ -798,14 +877,17 @@ function loadQueueItem(idx) {
   Object.assign(W, { idx, ex, taskKey: item.taskKey || null, set: 1, phase: 'ready', running: false, repsInSet: 0, setsCompleted: 0, elapsed: 0, finishState: null });
   W.remaining = ex.type === 'reps' ? 0 : (ex.workSec || 60);
   $('woFinishPanel').classList.add('hidden');
-  $('woModeLabel').textContent = W.mode === 'psycho' ? '⚡ PSYCHO MODE' : 'SINGLE EXERCISE';
+  $('woModeLabel').textContent = W.mode === 'psycho' ? 'PSYCHO MODE' : 'SINGLE EXERCISE';
   $('woCategory').textContent = ex.category || 'Rehabilitation';
   $('woTitle').textContent = ex.name;
   $('woInstructions').innerHTML = (ex.desc || []).map(d => `<li>${esc(d)}</li>`).join('') || '<li class="muted">No instructions saved — follow your physio’s version.</li>';
   $('woVideoWrap').innerHTML = ex.videoUrl ? `<p><a href="${esc(ex.videoUrl)}" target="_blank" rel="noopener" style="color:var(--cyan);font-weight:800">▶ Reference video</a></p>` : '';
   $('woMotivation').textContent = '“' + MOTIVATION[Math.floor(Math.random() * MOTIVATION.length)] + '”';
+  setWoStatus(`Ready when you are. ${prescriptionLine(ex)} — controlled and pain-free.`);
+  document.querySelector('.wo-howto').open = true;
   renderWorkout();
 }
+function setWoStatus(msg) { const el = $('woStatus'); if (el) el.textContent = msg; }
 function curTotalForPhase() { return W.phase === 'rest' ? (W.ex.restSec || 0) : (W.ex.type === 'reps' ? 0 : (W.ex.workSec || 60)); }
 function renderWorkout() {
   const ex = W.ex; if (!ex) return;
@@ -816,16 +898,17 @@ function renderWorkout() {
   // timer text
   if (W.phase === 'reps') $('woTimerText').textContent = fmtClock(W.elapsed);
   else $('woTimerText').textContent = fmtClock(Math.max(0, W.remaining));
-  const phaseLabel = { ready: 'READY', work: isTimed ? 'WORK' : 'WORK', reps: 'YOUR PACE', rest: 'REST — BREATHE', finished: 'SET DONE' }[W.phase] || 'READY';
-  $('woPhaseLabel').textContent = W.phase === 'rest' ? 'REST — BREATHE' : phaseLabel;
+  const phaseLabel = { ready: 'READY', work: 'WORK', reps: 'YOUR PACE', rest: 'REST — BREATHE', finished: 'ALL SETS DONE' }[W.phase] || 'READY';
+  $('woPhaseLabel').textContent = phaseLabel;
   $('woPhaseLabel').style.color = W.phase === 'rest' ? 'var(--amber)' : W.phase === 'finished' ? 'var(--green)' : 'var(--cyan)';
-  $('woSetLabel').textContent = `Set ${Math.min(W.set, ex.sets)} of ${ex.sets}${W.phase === 'rest' ? ' · next coming up' : ''}`;
+  $('woSetLabel').textContent = W.phase === 'rest' ? `Rest · set ${Math.min(W.set + 1, ex.sets)} next` : W.phase === 'finished' ? 'Nice work — confirm below' : `Set ${Math.min(W.set, ex.sets)} of ${ex.sets}`;
   // ring
   const ring = $('woRing'); ring.classList.toggle('resting', W.phase === 'rest'); ring.classList.toggle('done-ring', W.phase === 'finished');
   if (W.phase === 'reps') ring.style.strokeDashoffset = String(WO_C - WO_C * clamp(W.repsInSet / Math.max(1, ex.reps), 0, 1));
   else { const tot = curTotalForPhase() || 1; const frac = W.phase === 'ready' ? 0 : clamp(1 - W.remaining / tot, 0, 1); ring.style.strokeDashoffset = String(WO_C - WO_C * frac); }
   // set pills
-  $('woSetPills').innerHTML = Array.from({ length: ex.sets }, (_, i) => `<span class="${i + 1 < W.set || W.phase === 'finished' ? 'done' : i + 1 === W.set ? 'current' : ''}">${i + 1}</span>`).join('');
+  const completedPips = W.phase === 'rest' ? W.set : (W.phase === 'finished' ? ex.sets : W.set - 1);
+  $('woSetPills').innerHTML = Array.from({ length: ex.sets }, (_, i) => `<span class="${i + 1 <= completedPips ? 'done' : (i + 1 === W.set && W.phase !== 'finished' ? 'current' : '')}">${i + 1}</span>`).join('');
   // buttons
   const main = $('woMainBtn');
   if (W.phase === 'ready') { main.textContent = '▶ START'; main.classList.remove('hidden'); }
@@ -869,8 +952,8 @@ function onPhaseTimerEnd() {
 function beginCurrentSet() {
   const ex = W.ex;
   W.repsInSet = 0; W.elapsed = 0;
-  if (ex.type === 'reps') { W.phase = 'reps'; }
-  else { W.phase = 'work'; W.remaining = ex.workSec || 60; }
+  if (ex.type === 'reps') { W.phase = 'reps'; setWoStatus('Counting your reps — smooth, controlled, pain-free range.'); }
+  else { W.phase = 'work'; W.remaining = ex.workSec || 60; setWoStatus('Set running. Breathe, stay controlled — no forcing the range.'); }
   startTick();
 }
 function completeCurrentSet(fromTimer = false) {
@@ -880,8 +963,8 @@ function completeCurrentSet(fromTimer = false) {
   if (!fromTimer) { beep(1174, .15); }
   if (W.set >= ex.sets) { finishExercise(); return; }
   if ((ex.restSec || 0) > 0) {
-    W.phase = 'rest'; W.remaining = ex.restSec; W.set = W.set; // set increments after rest
-    toast(`Set ${W.setsCompleted} done. Rest ${ex.restSec}s — shake it out, stay pain-free.`, 'good');
+    W.phase = 'rest'; W.remaining = ex.restSec; // set increments after rest
+    setWoStatus(`Set ${W.setsCompleted} logged. Rest ${ex.restSec}s — shake it out, stay pain-free.`);
     startTick(); renderWorkout();
   } else nextSet();
 }
@@ -890,6 +973,7 @@ function nextSet() {
   W.set++;
   W.repsInSet = 0; W.elapsed = 0;
   if (W.ex.type === 'reps') W.phase = 'reps'; else { W.phase = 'work'; W.remaining = W.ex.workSec || 60; }
+  setWoStatus(`Set ${W.set} of ${W.ex.sets}. Reset, breathe, go clean.`);
   $('woMotivation').textContent = '“' + MOTIVATION[Math.floor(Math.random() * MOTIVATION.length)] + '”';
   startTick(); renderWorkout();
 }
@@ -967,13 +1051,14 @@ async function tryCloseWorkout(emergency = false) {
 function bindWorkout() {
   $('woMainBtn').onclick = () => {
     if (W.phase === 'ready') beginCurrentSet();
-    else if (W.running) { stopTick(); renderWorkout(); }
-    else if (W.phase === 'work' || W.phase === 'reps' || W.phase === 'rest') startTick();
+    else if (W.running) { stopTick(); setWoStatus('Paused. The set is waiting — it can wait, but not forever.'); renderWorkout(); }
+    else if (W.phase === 'work' || W.phase === 'reps' || W.phase === 'rest') { setWoStatus(W.phase === 'rest' ? 'Resting — let the timer run down.' : 'Back at it. Smooth, pain-free reps.'); startTick(); }
   };
   $('woReset').onclick = () => {
     stopTick(); W.phase = 'ready'; W.repsInSet = 0; W.elapsed = 0;
     W.remaining = W.ex && W.ex.type !== 'reps' ? (W.ex.workSec || 60) : 0;
-    renderWorkout(); toast('Set reset. Clean slate, same knee.', '');
+    setWoStatus('Set reset. Clean slate, same knee.');
+    renderWorkout();
   };
   $('woCompleteSetBtn').onclick = () => { if (W.phase === 'reps' || W.phase === 'work') completeCurrentSet(false); };
   $('repPlus').onclick = () => { W.repsInSet = clamp(W.repsInSet + 1, 0, 999); beep(1200, .06); renderWorkout(); };
@@ -998,7 +1083,17 @@ function bindWorkout() {
 }
 
 /* ---------- Settings / data ---------- */
-function applyTheme() { document.documentElement.setAttribute('data-theme', state.settings.theme); $('themeBtn').textContent = state.settings.theme === 'dark' ? '☀️' : '🌙'; $('setTheme').value = state.settings.theme; }
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', state.settings.theme);
+  const btn = $('themeBtn');
+  const dark = state.settings.theme === 'dark';
+  btn.innerHTML = dark
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.4v2M12 19.6v2M2.4 12h2M19.6 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 14.4A8.6 8.6 0 0 1 9.6 3.4a8.6 8.6 0 1 0 11 11Z"/></svg>';
+  btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  btn.title = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  $('setTheme').value = state.settings.theme;
+}
 function renderSettings() {
   $('setInterval').value = String(state.settings.reminderIntervalMin);
   $('setSnooze').value = String(state.settings.snoozeMin);
@@ -1044,10 +1139,10 @@ function bindNav() {
   $$('[data-goto]').forEach(b => b.onclick = () => showView(b.dataset.goto));
   $('themeBtn').onclick = () => { state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); toast(state.settings.theme === 'dark' ? '🌙 Dark navy engaged.' : '☀️ Light mode engaged.', ''); };
   $('notifBtnTop').onclick = () => showView('settings');
+  $('settingsTopBtn').onclick = () => showView('settings');
   $('psychoTopBtn').onclick = startPsychoFromDashboard;
   $('psychoBottomBtn').onclick = startPsychoFromDashboard;
   $('startSessionBtn').onclick = startPsychoFromDashboard;
-  $('overdueBanner').onclick = () => showView('dashboard');
 }
 
 /* ---------- Global bindings ---------- */
@@ -1057,7 +1152,9 @@ function bindAll() {
   $('confirmCancel').onclick = () => closeConfirm(false);
   $$('[data-close]').forEach(b => b.onclick = () => closeModal(b.dataset.close));
   $$('.modal-backdrop').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'confirmModal') m.classList.add('hidden'); }));
-  // dashboard dynamic goto buttons re-rendered? static ones:
+  document.addEventListener('click', e => {
+    if (!e.target.closest('details.more')) $$('details.more[open]').forEach(d => d.removeAttribute('open'));
+  });
   $$('[data-goto]').forEach(b => b.onclick = () => showView(b.dataset.goto));
   // exercises
   $('addExerciseBtn').onclick = () => openExerciseForm();
@@ -1074,7 +1171,11 @@ function bindAll() {
     const p = activeProgramme(); if (!p) return;
     $('programmeModalTitle').textContent = 'Edit programme';
     $('pId').value = p.id; $('pName').value = p.name; $('pDesc').value = p.desc || '';
-    $('programmeExerciseChecks').innerHTML = state.exercises.map(ex => `<label class="check-item"><input type="checkbox" class="prog-ex-check" value="${esc(ex.id)}" ${p.exerciseIds.includes(ex.id) ? 'checked' : ''}> ${esc(ex.emoji || '🦵')} ${esc(ex.name)} <small class="muted">${esc(prescriptionLine(ex))}</small></label>`).join('');
+    $('programmeExerciseChecks').innerHTML = state.exercises.map(ex => {
+      const on = p.exerciseIds.includes(ex.id);
+      return `<label class="pick ${on ? 'checked' : ''}"><input type="checkbox" class="prog-ex-check" value="${esc(ex.id)}" ${on ? 'checked' : ''}><span class="box" aria-hidden="true"></span><span>${esc(ex.emoji || '🦵')} ${esc(ex.name)} <small>${esc(prescriptionLine(ex))}</small></span></label>`;
+    }).join('');
+    $('programmeExerciseChecks').querySelectorAll('.prog-ex-check').forEach(cb => cb.addEventListener('change', () => cb.closest('.pick').classList.toggle('checked', cb.checked)));
     $('programmeModal').classList.remove('hidden');
   };
   $('deleteProgrammeBtn').onclick = async () => {
@@ -1141,13 +1242,14 @@ function renderAll() {
 }
 
 /* ---------- Boot + clocks ---------- */
+let booted = false;
 loadState();
 bindAll();
 tasksForDate(todayKey()); // snapshot today on first run
 if (computeStreak() > state.bestStreak) { state.bestStreak = computeStreak(); saveState(); }
 renderAll();
 registerSW();
-setTimeout(() => { checkReminders(); }, 1200);
+setTimeout(() => { checkReminders(); booted = true; }, 1200);
 // registerSW may complete async before first send; also warm it now
 updateNotifUI();
 

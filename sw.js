@@ -1,7 +1,7 @@
 /* PROJECT PSYCHO service worker: app-shell cache + notification display.
    NOTE: This does not create server push. System notifications are shown
    when the app sends them while running (see Settings honesty notes). */
-const CACHE = 'psycho-v1';
+const CACHE = 'psycho-v2';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
